@@ -2542,20 +2542,74 @@
       return getJoMode(jo) === 'pcs' ? 'pcs' : 'set';
     }
 
+    function formatJoCompSizesText(c) {
+      if (!c) return '';
+      const list = Array.isArray(c.sizes) ? c.sizes.filter(s => s && (String(s.size || '').trim() || Number(s.qty) > 0)) : [];
+      if (list.length > 0) {
+        return list.map(s => {
+          const sz = String(s.size || '').trim();
+          const q = Math.max(0, Number(s.qty) || 0);
+          return sz ? (q > 0 ? `${sz}: ${q}` : sz) : `${q}`;
+        }).join(', ');
+      }
+      return String(c.size || '').trim();
+    }
+
+    function formatJoCompDisplay(c) {
+      if (!c) return '';
+      const nm = String(c.name || '').trim();
+      const sz = formatJoCompSizesText(c);
+      return sz ? `${nm} (${sz})` : nm;
+    }
+
     function getJoComponents(jo) {
       if (!jo || !Array.isArray(jo.components)) return [];
       const fallbackQty = Number(jo.qty) || 0;
       const isPcs = getJoMode(jo) === 'pcs';
-      return jo.components
-        .filter(c => c && String(c.name || '').trim())
-
-        .map(c => ({
-          name: String(c.name).trim(),
-          qty: isPcs ? Math.max(0, Number(c.qty) || 0) : fallbackQty,
-          fgEntered: Math.max(0, Number(c.fgEntered) || 0),
-          qcReject: Math.max(0, Number(c.qcReject) || 0),
-          qcPassFromReject: Math.max(0, Number(c.qcPassFromReject) || 0)
-        }));
+      const byName = new Map();
+      jo.components.forEach(c => {
+        if (!c || !String(c.name || '').trim()) return;
+        const name = String(c.name).trim();
+        const key = name.toLowerCase();
+        const incomingSizes = Array.isArray(c.sizes)
+          ? c.sizes
+              .map(s => ({ size: String(s && s.size || '').trim(), qty: Math.max(0, Number(s && s.qty) || 0) }))
+              .filter(s => s.size || s.qty > 0)
+          : ((String(c.size || '').trim()) ? [{ size: String(c.size || '').trim(), qty: Math.max(0, Number(c.qty) || 0) }] : []);
+        const cQty = Math.max(0, Number(c.qty) || 0);
+        if (!byName.has(key)) {
+          byName.set(key, {
+            name,
+            sizes: [...incomingSizes],
+            qtyRaw: cQty,
+            fgEntered: Math.max(0, Number(c.fgEntered) || 0),
+            qcReject: Math.max(0, Number(c.qcReject) || 0),
+            qcPassFromReject: Math.max(0, Number(c.qcPassFromReject) || 0)
+          });
+        } else {
+          const prev = byName.get(key);
+          prev.sizes.push(...incomingSizes);
+          prev.qtyRaw += cQty;
+          prev.fgEntered += Math.max(0, Number(c.fgEntered) || 0);
+          prev.qcReject += Math.max(0, Number(c.qcReject) || 0);
+          prev.qcPassFromReject += Math.max(0, Number(c.qcPassFromReject) || 0);
+        }
+      });
+      return Array.from(byName.values()).map(item => {
+        const sizeSum = item.sizes.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+        const finalQty = item.sizes.length > 0 && sizeSum > 0
+          ? sizeSum
+          : (isPcs ? item.qtyRaw : (item.qtyRaw > 0 ? item.qtyRaw : fallbackQty));
+        return {
+          name: item.name,
+          sizes: item.sizes,
+          size: item.sizes.map(s => s.size).filter(Boolean).join(', '),
+          qty: finalQty,
+          fgEntered: item.fgEntered,
+          qcReject: item.qcReject,
+          qcPassFromReject: item.qcPassFromReject
+        };
+      });
     }
 
     function syncJoFromComponents(jo) {
@@ -2595,7 +2649,7 @@
             return `
               <tr class="border-t border-slate-100">
                 <td class="py-1.5 px-2 text-slate-500">${idx + 1}</td>
-                <td class="py-1.5 px-2 font-semibold text-slate-900">${c.name}</td>
+                <td class="py-1.5 px-2 font-semibold text-slate-900">${c.name}${formatJoCompSizesText(c) ? `<p class="text-[10px] font-medium text-blue-700 mt-0.5">Size: ${escJoAttr(formatJoCompSizesText(c))}</p>` : ""}</td>
                 <td class="py-1.5 px-2 text-right font-medium text-slate-700">${target.toLocaleString('id-ID')}</td>
                 <td class="py-1.5 px-2 text-right font-bold text-emerald-700">${c.fgEntered.toLocaleString('id-ID')}</td>
                 <td class="py-1.5 px-2 text-right font-bold ${c.qcReject > 0 ? 'text-rose-600' : 'text-slate-400'}">${c.qcReject.toLocaleString('id-ID')}</td>
@@ -3005,19 +3059,35 @@
               </div>
               <button type="button" id="btnAddJoComp" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg shadow-sm">+ Tambah Produk</button>
             </div>
-            <div id="joCompList" class="space-y-2">
+            <div id="joCompList" class="space-y-2.5">
               ${(() => {
                 const exComps = jo ? getJoComponents(jo) : [];
-                const initial = exComps.length > 0 ? exComps : [{ name: '', qty: '' }];
-                const showQty = jo && getJoMode(jo) === 'pcs';
-                return initial.map((c, idx) => `
-                  <div class="jo-comp-row flex items-center gap-1.5">
-                    <span class="jo-comp-num w-5 text-[11px] font-bold text-blue-800 text-center shrink-0">${idx + 1}.</span>
-                    <input type="text" value="${String(c.name || '').replace(/"/g, '&quot;')}" placeholder="Nama produk (mis. Topi / Jubah / Kemeja)" class="jo-comp-name flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-blue-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-600" />
-                    <input type="number" min="0" value="${c.qty || ''}" placeholder="Qty" class="jo-comp-qty ${showQty ? '' : 'hidden'} w-20 px-2 py-1.5 bg-white border border-blue-300 rounded-lg text-xs text-right font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600 shrink-0" />
-                    <button type="button" class="jo-comp-del p-1.5 rounded-lg text-rose-500 hover:bg-rose-100 shrink-0" title="Hapus produk">✕</button>
-                  </div>
-                `).join('');
+                const initial = exComps.length > 0 ? exComps : [{ name: '', sizes: [{ size: '', qty: '' }], qty: '' }];
+                return initial.map((c, idx) => {
+                  const szRows = (Array.isArray(c.sizes) && c.sizes.length > 0)
+                    ? c.sizes
+                    : [{ size: '', qty: c.qty || '' }];
+                  return `
+                  <div class="jo-comp-row rounded-xl bg-white border border-blue-200 p-2.5 space-y-2">
+                    <div class="flex items-center gap-1.5">
+                      <span class="jo-comp-num w-5 text-[11px] font-bold text-blue-800 text-center shrink-0">${idx + 1}.</span>
+                      <input type="text" value="${String(c.name || '').replace(/"/g, '&quot;')}" placeholder="Nama produk (mis. Topi / Jubah / Kemeja)" class="jo-comp-name flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 focus:bg-white border border-blue-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                      <button type="button" class="jo-comp-add-size px-2 py-1.5 rounded-lg text-[10px] font-bold text-blue-700 bg-blue-100 hover:bg-blue-200 shrink-0 whitespace-nowrap" title="Tambah size untuk produk ini">+ Size</button>
+                      <button type="button" class="jo-comp-del p-1.5 rounded-lg text-rose-500 hover:bg-rose-100 shrink-0" title="Hapus produk">✕</button>
+                    </div>
+                    <div class="jo-comp-sizes pl-6 space-y-1.5">
+                      ${szRows.map(sr => `
+                        <div class="jo-size-row flex items-center gap-1.5">
+                          <span class="text-[10px] font-semibold text-slate-400 shrink-0">Size</span>
+                          <input type="text" value="${String(sr.size || '').replace(/"/g, '&quot;')}" placeholder="Ketik size (mis. S / M / L)" class="jo-size-name flex-1 min-w-0 px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                          <span class="text-[10px] font-semibold text-slate-400 shrink-0">Qty</span>
+                          <input type="number" min="0" value="${sr.qty !== undefined && sr.qty !== null && sr.qty !== 0 ? sr.qty : ''}" placeholder="0" class="jo-size-qty w-20 px-2 py-1 bg-white border border-blue-300 rounded-lg text-xs text-right font-bold focus:outline-none focus:ring-2 focus:ring-blue-600 shrink-0" />
+                          <button type="button" class="jo-size-del px-1.5 py-1 rounded text-[11px] text-rose-400 hover:bg-rose-50 hover:text-rose-600 shrink-0" title="Hapus size">✕</button>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>`;
+                }).join('');
               })()}
             </div>
           </div>
@@ -3098,20 +3168,32 @@
         const compList = document.getElementById('joCompList');
         const addBtn = document.getElementById('btnAddJoComp');
 
+        function makeSizeRowHtml(sizeVal = '', qtyVal = '') {
+          return `
+            <div class="jo-size-row flex items-center gap-1.5">
+              <span class="text-[10px] font-semibold text-slate-400 shrink-0">Size</span>
+              <input type="text" value="${String(sizeVal || '').replace(/"/g, '&quot;')}" placeholder="Ketik size (mis. S / M / L)" class="jo-size-name flex-1 min-w-0 px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              <span class="text-[10px] font-semibold text-slate-400 shrink-0">Qty</span>
+              <input type="number" min="0" value="${qtyVal !== '' && qtyVal !== 0 ? qtyVal : ''}" placeholder="0" class="jo-size-qty w-20 px-2 py-1 bg-white border border-blue-300 rounded-lg text-xs text-right font-bold focus:outline-none focus:ring-2 focus:ring-blue-600 shrink-0" />
+              <button type="button" class="jo-size-del px-1.5 py-1 rounded text-[11px] text-rose-400 hover:bg-rose-50 hover:text-rose-600 shrink-0" title="Hapus size">✕</button>
+            </div>
+          `;
+        }
+
         function syncModeUi() {
           const rawMode = modeSel.value;
           const isPcs = rawMode !== 'set';
           qtyLabel.textContent = isPcs ? 'Total Qty Order (Pcs)' : 'Qty Order (Set)';
           compTitle.textContent = rawMode === 'aksesories'
-            ? 'Rincian Aksesories & Qty per Item'
+            ? 'Rincian Aksesories & Size per Item'
             : isPcs
-              ? 'Rincian Produk & Qty Satuan'
-              : 'Rincian Produk dalam 1 Set';
+              ? 'Rincian Produk & Size Satuan'
+              : 'Rincian Produk dalam 1 Set (+ Size)';
           compDesc.innerHTML = rawMode === 'aksesories'
-            ? 'Tiap aksesories bisa memiliki qty berbeda. Klik <strong>+ Tambah Produk</strong> untuk menambah tanpa batas.'
+            ? '1 produk bisa punya banyak <strong>Size &amp; Qty</strong>. Klik <strong>+ Size</strong> untuk menambah ukuran.'
             : isPcs
-              ? 'Tiap produk bisa memiliki qty berbeda. Klik <strong>+ Tambah Produk</strong> untuk menambah tanpa batas.'
-              : 'Contoh JO Toga 1 set: Topi, Jubah, Kalung, Sleber. Di semua dashboard tetap dihitung global per <strong>set</strong>.';
+              ? '1 produk bisa punya banyak <strong>Size &amp; Qty</strong>. Total Qty Order otomatis dijumlahkan.'
+              : '1 produk bisa ditambahkan beberapa <strong>Size &amp; Qty</strong> manual. Di dashboard tetap dihitung global per <strong>set</strong>.';
           const rows = Array.from(compList.querySelectorAll('.jo-comp-row'));
           let sum = 0;
           let hasAny = false;
@@ -3119,11 +3201,11 @@
             const num = row.querySelector('.jo-comp-num');
             if (num) num.textContent = `${idx + 1}.`;
             const nf = row.querySelector('.jo-comp-name');
-            const qf = row.querySelector('.jo-comp-qty');
-            if (qf) qf.classList.toggle('hidden', !isPcs);
             if (isPcs && nf && nf.value.trim()) {
               hasAny = true;
-              sum += Math.max(0, Number(qf ? qf.value : 0) || 0);
+              row.querySelectorAll('.jo-size-qty').forEach(qf => {
+                sum += Math.max(0, Number(qf.value) || 0);
+              });
             }
           });
           if (isPcs) {
@@ -3137,32 +3219,63 @@
         }
 
         function appendRow() {
-          const isPcs = modeSel.value !== 'set';
           const row = document.createElement('div');
-          row.className = 'jo-comp-row flex items-center gap-1.5';
+          row.className = 'jo-comp-row rounded-xl bg-white border border-blue-200 p-2.5 space-y-2';
           row.innerHTML = `
-            <span class="jo-comp-num w-5 text-[11px] font-bold text-blue-800 text-center shrink-0"></span>
-            <input type="text" value="" placeholder="Nama produk (mis. Topi / Jubah / Kemeja)" class="jo-comp-name flex-1 min-w-0 px-2.5 py-1.5 bg-white border border-blue-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-blue-600" />
-            <input type="number" min="0" value="" placeholder="Qty" class="jo-comp-qty ${isPcs ? '' : 'hidden'} w-20 px-2 py-1.5 bg-white border border-blue-300 rounded-lg text-xs text-right font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600 shrink-0" />
-            <button type="button" class="jo-comp-del p-1.5 rounded-lg text-rose-500 hover:bg-rose-100 shrink-0" title="Hapus produk">✕</button>
+            <div class="flex items-center gap-1.5">
+              <span class="jo-comp-num w-5 text-[11px] font-bold text-blue-800 text-center shrink-0"></span>
+              <input type="text" value="" placeholder="Nama produk (mis. Topi / Jubah / Kemeja)" class="jo-comp-name flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 focus:bg-white border border-blue-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              <button type="button" class="jo-comp-add-size px-2 py-1.5 rounded-lg text-[10px] font-bold text-blue-700 bg-blue-100 hover:bg-blue-200 shrink-0 whitespace-nowrap" title="Tambah size untuk produk ini">+ Size</button>
+              <button type="button" class="jo-comp-del p-1.5 rounded-lg text-rose-500 hover:bg-rose-100 shrink-0" title="Hapus produk">✕</button>
+            </div>
+            <div class="jo-comp-sizes pl-6 space-y-1.5">
+              ${makeSizeRowHtml('', '')}
+            </div>
           `;
           compList.appendChild(row);
           syncModeUi();
-          const newInp = row.querySelector('.jo-comp-name');
-          if (newInp) newInp.focus();
+          row.querySelector('.jo-comp-name')?.focus();
         }
 
         addBtn.addEventListener('click', appendRow);
         compList.addEventListener('input', syncModeUi);
         compList.addEventListener('click', e => {
+          const addSizeBtn = e.target.closest('.jo-comp-add-size');
+          if (addSizeBtn) {
+            const card = addSizeBtn.closest('.jo-comp-row');
+            const szWrap = card?.querySelector('.jo-comp-sizes');
+            if (!szWrap) return;
+            const tmp = document.createElement('div');
+            tmp.innerHTML = makeSizeRowHtml('', '');
+            const newSzRow = tmp.firstElementChild;
+            szWrap.appendChild(newSzRow);
+            syncModeUi();
+            newSzRow.querySelector('.jo-size-name')?.focus();
+            return;
+          }
+          const delSz = e.target.closest('.jo-size-del');
+          if (delSz) {
+            const szWrap = delSz.closest('.jo-comp-sizes');
+            const szRows = szWrap ? szWrap.querySelectorAll('.jo-size-row') : [];
+            if (szRows.length <= 1) {
+              const sn = szRows[0]?.querySelector('.jo-size-name');
+              const sq = szRows[0]?.querySelector('.jo-size-qty');
+              if (sn) sn.value = '';
+              if (sq) sq.value = '';
+            } else {
+              delSz.closest('.jo-size-row').remove();
+            }
+            syncModeUi();
+            return;
+          }
           const del = e.target.closest('.jo-comp-del');
           if (!del) return;
           const rows = compList.querySelectorAll('.jo-comp-row');
           if (rows.length <= 1) {
             const nf = rows[0].querySelector('.jo-comp-name');
-            const qf = rows[0].querySelector('.jo-comp-qty');
             if (nf) nf.value = '';
-            if (qf) qf.value = '';
+            const szWrap = rows[0].querySelector('.jo-comp-sizes');
+            if (szWrap) szWrap.innerHTML = makeSizeRowHtml('', '');
           } else {
             del.closest('.jo-comp-row').remove();
           }
@@ -3183,13 +3296,23 @@
         const newComponents = [];
         document.querySelectorAll('#joCompList .jo-comp-row').forEach(row => {
           const nf = row.querySelector('.jo-comp-name');
-          const qf = row.querySelector('.jo-comp-qty');
           const cName = nf ? String(nf.value || '').trim() : '';
           if (!cName) return;
+          const sizes = [];
+          row.querySelectorAll('.jo-size-row').forEach(sr => {
+            const sn = sr.querySelector('.jo-size-name');
+            const sq = sr.querySelector('.jo-size-qty');
+            const sName = sn ? String(sn.value || '').trim() : '';
+            const sQty = Math.max(0, Number(sq ? sq.value : 0) || 0);
+            if (sName || sQty > 0) sizes.push({ size: sName, qty: sQty });
+          });
           const matched = prevComps.find(pc => pc.name.toLowerCase() === cName.toLowerCase());
-          const cQty = isPerItemMode ? Math.max(0, Number(qf ? qf.value : 0) || 0) : qtyVal;
+          const sumSizes = sizes.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+          const cQty = isPerItemMode ? sumSizes : (sumSizes > 0 ? sumSizes : qtyVal);
           newComponents.push({
             name: cName,
+            sizes,
+            size: sizes.map(s => s.size).filter(Boolean).join(', '),
             qty: cQty,
             fgEntered: matched ? matched.fgEntered : 0,
             qcReject: matched ? matched.qcReject : 0,
@@ -3201,10 +3324,10 @@
         }
         if (isPerItemMode && newComponents.length > 0) {
           const sumPcs = newComponents.reduce((s, c) => s + (Number(c.qty) || 0), 0);
-          if (sumPcs <= 0) return showToast('Isi Qty (Pcs) minimal pada salah satu produk');
+          if (sumPcs <= 0) return showToast('Isi Qty (Pcs) minimal pada salah satu produk / size');
           qtyVal = sumPcs;
         }
-        const autoProduct = newComponents.map(c => c.name).join(', ');
+        const autoProduct = newComponents.map(c => formatJoCompDisplay(c)).join(', ');
         let finalJoId = fd.get('id').trim();
         const closingDateStr = String(fd.get('startDate') || '');
         if (!jo && !userEditedId && closingDateStr.length >= 4) {
@@ -3471,6 +3594,13 @@
             <label class="block text-xs font-medium text-blue-800 mb-1">Pilih Produk / Komponen dalam Set</label>
             <select id="fgCompSelect" name="compIdx" class="w-full px-3 py-2 border border-blue-200 rounded-lg text-sm bg-blue-50/50"></select>
           </div>
+          <div class="p-2.5 rounded-lg bg-blue-50/50 border border-blue-200 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-[11px] font-bold text-blue-900">Size (Opsional — manual atau pilih dari JO)</label>
+              <span id="fgSizeChipList" class="flex flex-wrap gap-1 justify-end"></span>
+            </div>
+            <input id="fgSizeInput" name="size" type="text" placeholder="Ketik size (mis. S / M / L / XL)" class="w-full px-2.5 py-1.5 bg-white border border-blue-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
           <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600" id="fgCurrentInfo"></div>
           <div class="p-2.5 rounded-lg bg-sky-50 border border-sky-200 text-[11px] text-sky-900">
             <strong>Logika Terpadu:</strong> Input <strong>Belum Finishing</strong> menambah <strong>Total Lolos QC</strong> &amp; Quality Rate. Input <strong>Masuk dari Reject</strong> menambah <strong>Total Lolos QC</strong> (dan stok Belum Finishing) sekaligus <strong>mengurangi Reject QC</strong>, <strong>tanpa mengubah Quality Rate</strong>. Input <strong>Siap Kirim</strong> tidak menambah Total Lolos QC.
@@ -3526,13 +3656,33 @@
         sel.innerHTML = comps.map((c, idx) => {
           const target = isPcs ? (Number(c.qty) || 0) : fallbackOrd;
           const sisa = Math.max(0, target - c.fgEntered - c.qcReject);
-          return `<option value="${idx}">${c.name} (${isPcs ? 'Order: ' + target + ' | ' : ''}Masuk: ${c.fgEntered} | Permak: ${c.qcReject} | Sisa: ${sisa})</option>`;
+          return `<option value="${idx}">${formatJoCompDisplay(c)} (${isPcs ? 'Order: ' + target + ' | ' : ''}Masuk: ${c.fgEntered} | Permak: ${c.qcReject} | Sisa: ${sisa})</option>`;
         }).join('') + (isPcs ? '' : `<option value="__ALL__">Semua Komponen (1 Set Penuh)</option>`);
+      }
+      function refreshFgSizeChips() {
+        const wrap = document.getElementById('fgSizeChipList');
+        const inp = document.getElementById('fgSizeInput');
+        if (!wrap || !inp) return;
+        const j = data.jobOrders.find(x => x.id === document.getElementById('fgJoSelect')?.value);
+        const comps = j ? getJoComponents(j) : [];
+        const cIdx = Number(document.getElementById('fgCompSelect')?.value || 0);
+        const picked = comps[cIdx] ? [comps[cIdx]] : comps;
+        const szItems = [];
+        picked.forEach(c => {
+          (Array.isArray(c.sizes) ? c.sizes : []).forEach(s => {
+            if (s && s.size) szItems.push(s);
+          });
+        });
+        wrap.innerHTML = szItems.map(s => `<button type="button" data-fg-sz="${escJoAttr(s.size)}" class="px-1.5 py-0.5 rounded bg-white border border-blue-300 text-[10px] font-bold text-blue-800 hover:bg-blue-100">${escJoAttr(s.size)}${s.qty ? ` (${s.qty})` : ''}</button>`).join('');
+        wrap.querySelectorAll('[data-fg-sz]').forEach(btn => {
+          btn.addEventListener('click', () => { inp.value = btn.getAttribute('data-fg-sz') || ''; });
+        });
       }
       function refreshFgInfo(joId, resetComp = false) {
         const j = data.jobOrders.find(x => x.id === joId);
         if (!j) return;
         if (resetComp) populateFgCompOptions(joId);
+        refreshFgSizeChips();
         const isPcs = getJoMode(j) === 'pcs';
         const comps = getJoComponents(j);
         const compSel = document.getElementById('fgCompSelect');
@@ -3547,7 +3697,7 @@
             qtyOrd = isPcs ? (Number(c.qty) || 0) : qtyOrd;
             p = c.fgEntered;
             rej = c.qcReject;
-            scopeLabel = `Produk: <strong>${c.name}</strong>`;
+            scopeLabel = `Produk: <strong>${formatJoCompDisplay(c)}</strong>`;
           }
         } else if (comps.length > 0 && compVal === '__ALL__') {
           p = Math.max(...comps.map(c => c.fgEntered));
@@ -3690,10 +3840,12 @@
         }
         if (note) jo.qcNote = jo.qcNote ? `${jo.qcNote}; ${note}` : note;
 
+        const fgSizeVal = String(fd.get('size') || '').trim();
         data.fgLogs.unshift({
           date: inputDate,
           joId: jo.id,
           compName: compNameLog,
+          size: fgSizeVal,
           unfinishedAdd: uAdd,
           readyAdd: rAdd,
           movedUnfinToReady: mvU,
@@ -7066,6 +7218,7 @@
           'Nama Tukang': s.workerName || '',
           'Bagian': s.section || '',
           'Kode JO / Manual': s.isManualJo ? `MANUAL: ${s.manualJo || ''}` : (s.joId || ''),
+          'Size': s.size || '',
           'Qty': Number(s.qty) || 0,
           'Harga / pcs': Number(s.pricePerPcs) || 0,
           'Total Gaji': upah,
@@ -7173,9 +7326,10 @@
       detailBody.innerHTML = list.length ? list.map((s, i) => {
         const up = (Number(s.qty) || 0) * (Number(s.pricePerPcs) || 0);
         const isOld = isSlipOlderThan3Months(s.inputDate);
-        const joLabel = s.isManualJo
+        const szBadge = s.size ? `<span class="inline-flex ml-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-bold">Size: ${escJoAttr(s.size)}</span>` : '';
+        const joLabel = (s.isManualJo
           ? `<span class="inline-flex px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-bold mr-1">Manual</span><span class="font-semibold text-slate-800">${escJoAttr(s.manualJo || '-')}</span>`
-          : `<button type="button" data-jo-detail="${s.joId}" class="jo-detail-link font-bold text-blue-800 hover:underline">${escJoAttr(s.joId)}</button>`;
+          : `<button type="button" data-jo-detail="${s.joId}" class="jo-detail-link font-bold text-blue-800 hover:underline">${escJoAttr(s.joId)}</button>`) + szBadge;
         const pTxt = `${MONTHS_ID[Number(s.periodMonth)] || '-'} ${s.periodYear || ''}<span class="block text-[10px] font-bold text-blue-700">Minggu ${s.periodWeek || 1}</span>`;
         const wKey = `${String(s.workerName || '').trim().toLowerCase()}||${s.section || ''}`.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         return `
@@ -7265,6 +7419,14 @@
             </div>
           </div>
 
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-[11px] font-bold text-slate-700">Size (Opsional — manual atau pilih dari JO)</label>
+              <span id="sgSizeChipList" class="flex flex-wrap gap-1 justify-end"></span>
+            </div>
+            <input id="sgSizeInput" name="size" type="text" value="${escJoAttr(existing ? (existing.size || '') : '')}" placeholder="Ketik size (mis. S / M / L / XL)" class="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Qty Dikerjakan (pcs) *</label>
@@ -7322,7 +7484,26 @@
         totalPrev.textContent = fmtRupiahSg(up);
       }
 
+      function refreshSgSizeChips() {
+        const wrap = document.getElementById('sgSizeChipList');
+        const inp = document.getElementById('sgSizeInput');
+        if (!wrap || !inp) return;
+        const jId = document.getElementById('sgJoSelect')?.value || '';
+        const j = data.jobOrders.find(x => x.id === jId);
+        const comps = j ? getJoComponents(j) : [];
+        const szItems = [];
+        comps.forEach(c => {
+          (Array.isArray(c.sizes) ? c.sizes : []).forEach(s => {
+            if (s && s.size) szItems.push({ label: `${c.name} ${s.size}`, size: s.size, qty: s.qty });
+          });
+        });
+        wrap.innerHTML = szItems.map(s => `<button type="button" data-sg-sz="${escJoAttr(s.size)}" class="px-1.5 py-0.5 rounded bg-white border border-blue-300 text-[10px] font-bold text-blue-800 hover:bg-blue-100">${escJoAttr(s.label)}${s.qty ? ` (${s.qty})` : ''}</button>`).join('');
+        wrap.querySelectorAll('[data-sg-sz]').forEach(btn => {
+          btn.addEventListener('click', () => { inp.value = btn.getAttribute('data-sg-sz') || ''; });
+        });
+      }
       function updateQuotaHint() {
+        refreshSgSizeChips();
         const isMan = manualToggle.checked;
         selectWrap.classList.toggle('hidden', isMan);
         manualWrap.classList.toggle('hidden', !isMan);
@@ -7390,6 +7571,7 @@
           isManualJo,
           joId,
           manualJo,
+          size: String(fd.get('size') || '').trim(),
           qty,
           pricePerPcs,
           periodMonth,
@@ -7698,7 +7880,7 @@
             <div class="p-3 rounded-xl bg-blue-900 text-white">
               <p class="text-[10px] font-semibold uppercase text-blue-200">Nilai Akhir KPI</p>
               <p class="text-2xl font-extrabold mt-0.5">${finalScore !== null ? finalScore.toFixed(1) + '%' : '-'}</p>
-              <p class="text-[11px] text-blue-200">Bobot aktif: ${activeWeight.toFixed(0)}% / ${(source === 'pic' && activeKpiPicTab !== 'Dani') ? '90%' : '100%'}</p>
+              <p class="text-[11px] text-blue-200">Bobot aktif: ${activeWeight.toFixed(0)}% / 100%</p>
             </div>
             <div class="p-3 rounded-xl border ${pred.cls}">
               <p class="text-[10px] font-semibold uppercase opacity-80">Predikat Nilai</p>
@@ -7740,7 +7922,7 @@
               <tfoot class="bg-slate-50 border-t-2 border-blue-900/20 font-bold">
                 <tr>
                   <td colspan="4" class="px-2.5 py-2 text-right uppercase text-[11px] text-slate-700">Total Skor Akhir (${periodLabel})</td>
-                  <td class="px-2 py-2 text-center">${(source === 'pic' && activeKpiPicTab !== 'Dani') ? '90%' : '100%'}</td>
+                  <td class="px-2 py-2 text-center">100%</td>
                   <td class="px-2 py-2 text-center">-</td>
                   <td class="px-2 py-2 text-center text-sm text-blue-900 font-extrabold">${finalScore !== null ? finalScore.toFixed(1) + '%' : '-'}</td>
                   <td class="px-2 py-2 text-center">${pred.grade !== '-' ? `${pred.grade} (${pred.label})` : '-'}</td>
@@ -8416,11 +8598,8 @@
         if (mQHint) mQHint.textContent = 'Rata-rata flat: 3.388,5 pcs/bulan • 10.165,5 pcs/kuartal (Q1–Q4 sama)';
       } else {
         if (hSub) hSub.innerHTML = `Target KPI <strong>2027</strong> — PIC <strong>${picName}</strong>: Tingkat reject (&lt;5%), ketepatan waktu produksi (90%), biaya jasa sesuai standar (HPP), Culture Fit, &amp; Execution Game (OKR).`;
-        if (noticeEl) {
-          noticeEl.classList.remove('hidden');
-          noticeEl.innerHTML = `Catatan bobot: Total bobot terkonfigurasi untuk PIC <strong>${picName}</strong> saat ini adalah <strong>90%</strong> (Reject 30% + On-Time 30% + Biaya Standar 10% + Culture Fit 10% + Execution Game 10%).`;
-        }
-        if (wHint) wHint.textContent = 'Bobot Target 2027: Reject 30% • On-Time 30% • Biaya Standar 10% • Culture Fit 10% • Execution Game 10% (Total 90%)';
+        if (noticeEl) { noticeEl.classList.add('hidden'); noticeEl.innerHTML = ''; }
+        if (wHint) wHint.textContent = 'Bobot Target 2027: Reject 30% • On-Time 30% • Biaya Standar 20% • Culture Fit 10% • Execution Game 10%';
         if (mTitle) mTitle.textContent = `Rincian Performa Bulanan — PIC ${picName} (2027)`;
         if (mQHint) mQHint.textContent = 'Tarik otomatis dari Database JO, QC Dashboard & HPP Dashboard';
       }
@@ -8506,7 +8685,7 @@
       const otPic = computeOnTimeProdStatsForJos(periodJos);
       const otPicScore = otPic.pct !== null ? Math.min(100, (otPic.pct / 90) * 100) : null;
       const stdPic = computeHppStandardStatsForJos(periodJos);
-      const totalWeightCfg = isDani ? 100 : 90;
+      const totalWeightCfg = 100;
 
       const items = isDani ? [
         {
@@ -8599,7 +8778,7 @@
           name: 'Biaya Jasa Produksi Sesuai Standar (HPP)',
           targetLabel: '100%',
           realLabel: stdPic.pct !== null ? `${stdPic.pct.toFixed(1)}%` : '-',
-          weight: 10,
+          weight: 20,
           capaian: stdPic.pct !== null ? Math.min(100, stdPic.pct) : null,
           met: stdPic.pct !== null && stdPic.pct >= 100,
           note: stdPic.totalHppJo > 0
@@ -8697,7 +8876,7 @@
           <div class="bg-blue-900 text-white rounded-2xl p-3.5 shadow-sm">
             <p class="text-[10px] font-medium text-blue-200">Skor Akhir KPI ${picName}</p>
             <p class="text-xl font-extrabold mt-1">${fmtP(finalScore)}</p>
-            <p class="text-[10px] text-blue-200 mt-1 truncate">Bobot ${totalWeightCfg}% • ${periodLabel}</p>
+            <p class="text-[10px] text-blue-200 mt-1 truncate">${periodLabel}</p>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
             <p class="text-[10px] font-medium text-slate-500">Tingkat Reject (30%)</p>
@@ -8710,7 +8889,7 @@
             <p class="text-[10px] text-slate-500 mt-1">${otPic.onTime}/${otPic.total} JO (tgt 90%)</p>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
-            <p class="text-[10px] font-medium text-slate-500">Biaya Standar (10%)</p>
+            <p class="text-[10px] font-medium text-slate-500">Biaya Standar (20%)</p>
             <p class="text-xl font-extrabold mt-1 ${stdPic.pct !== null && stdPic.pct >= 100 ? 'text-emerald-700' : 'text-slate-900'}">${fmtP(stdPic.pct)}</p>
             <p class="text-[10px] text-slate-500 mt-1">${stdPic.standarCount}/${stdPic.totalHppJo} JO HPP</p>
           </div>` + `
@@ -10317,7 +10496,7 @@
           const curProd = existing ? (existing.productName || '') : (preselectProd || '');
           prodSel.innerHTML =
             `<option value="" data-qty="${Number(jo.qty) || 0}" ${curProd === '' ? 'selected' : ''}>— Gabungan / Seluruh JO (${Number(jo.qty || 0).toLocaleString('id-ID')} pcs) —</option>` +
-            comps.map(c => `<option value="${safe(c.name)}" data-qty="${Number(c.qty) || 0}" ${curProd === c.name ? 'selected' : ''}>${safe(c.name)} (${Number(c.qty || 0).toLocaleString('id-ID')} pcs)</option>`).join('');
+            comps.map(c => `<option value="${safe(c.name)}" data-qty="${Number(c.qty) || 0}" ${curProd === c.name ? 'selected' : ''}>${safe(formatJoCompDisplay(c))} (${Number(c.qty || 0).toLocaleString('id-ID')} pcs)</option>`).join('');
         } else {
           prodWrap.classList.add('hidden');
           prodSel.innerHTML = '';
@@ -10491,7 +10670,7 @@
                  const j = it.jo;
                  const missBtns = (it.missingComps && it.missingComps.length > 1)
                    ? `<div class="flex flex-wrap gap-1.5 mt-2">
-                        ${it.missingComps.map(c => `<button type="button" onclick="openHppModal(null, '${safeJs(j.id)}', '${safeJs(c.name)}')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100">+ ${safe(c.name)} (${Number(c.qty || 0).toLocaleString('id-ID')} pcs)</button>`).join('')}
+                        ${it.missingComps.map(c => `<button type="button" onclick="openHppModal(null, '${safeJs(j.id)}', '${safeJs(c.name)}')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100">+ ${safe(formatJoCompDisplay(c))} (${Number(c.qty || 0).toLocaleString('id-ID')} pcs)</button>`).join('')}
                       </div>`
                    : '';
                  return `<div class="p-3 hover:bg-slate-50 flex items-start justify-between gap-3">
