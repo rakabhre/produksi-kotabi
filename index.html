@@ -111,6 +111,14 @@
       input, select, textarea { font-size: 16px !important; }
       #toast { bottom: calc(1rem + env(safe-area-inset-bottom)); left: 1rem; right: 1rem; justify-content: center; }
     }
+    /* Pastikan class .hidden selalu menang atas flex/grid/inline-flex pada elemen toggle */
+    #btnClearAllFgLogs.hidden,
+    #pcAdminPeriodControls.hidden,
+    #fgFallbackManualBox.hidden,
+    #bordirQtyInfo.hidden,
+    #kickedOverlay.hidden {
+      display: none !important;
+    }
   </style>
 </head>
 <body class="kotabi-bg text-slate-800 min-h-[100dvh] flex flex-col">
@@ -1278,6 +1286,11 @@
             <p class="text-xs text-slate-500 mt-1">Gajian mingguan karyawan KPC (Cutting, Sewing, Kancing) berdasarkan JO dengan <strong>PIC Dani</strong> atau input JO manual.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <span id="sgRealtimePeriodBadge" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">Otomatis Realtime</span>
+            <button type="button" id="btnSgConfirmCutoff" onclick="openSgConfirmCutoffModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-xl shadow-sm transition">
+              <i data-lucide="badge-check" class="w-4 h-4"></i>
+              <span>Konfirmasi Cut-Off</span>
+            </button>
             <button type="button" id="btnAddSlipGaji" onclick="openSlipGajiModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-blue-900 hover:bg-blue-800 rounded-xl shadow-sm transition">
               <i data-lucide="plus" class="w-4 h-4"></i>
               <span>Input Data Gaji</span>
@@ -1285,48 +1298,34 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mt-4 pt-4 border-t border-slate-100">
-          <div>
-            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Bulan Periode</label>
-            <select id="sgMonthFilter" class="w-full px-2.5 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg text-slate-800"></select>
+        <!-- Hidden realtime month/year keepers for compatibility -->
+        <select id="sgMonthFilter" class="hidden"></select>
+        <select id="sgYearFilter" class="hidden"></select>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 mt-4 pt-4 border-t border-slate-100">
+          <div class="lg:col-span-2">
+            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Pilih Periode Cut-Off (Senin–Jumat)</label>
+            <select id="sgCutoffSelect" class="w-full px-2.5 py-1.5 text-xs font-bold bg-blue-50/70 border border-blue-300 rounded-lg text-blue-950"></select>
           </div>
           <div>
-            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Tahun</label>
-            <select id="sgYearFilter" class="w-full px-2.5 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg text-slate-800"></select>
-          </div>
-          <div>
-            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Minggu Ke-</label>
-            <select id="sgWeekFilter" class="w-full px-2.5 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg text-slate-800">
-              <option value="all">Semua Minggu</option>
-              <option value="1">Minggu 1</option>
-              <option value="2">Minggu 2</option>
-              <option value="3">Minggu 3</option>
-              <option value="4">Minggu 4</option>
-              <option value="5">Minggu 5</option>
-            </select>
-          </div>
-          <div>
-            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Cut-off Dari (Tgl Input)</label>
+            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Cut-off Manual: Dari</label>
             <input id="sgDateFrom" type="date" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-800" />
           </div>
           <div>
-            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Cut-off Sampai</label>
+            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Cut-off Manual: Sampai</label>
             <input id="sgDateTo" type="date" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-800" />
-          </div>
-          <div>
-            <label class="block text-[10px] font-semibold text-slate-500 mb-1">Bagian</label>
-            <select id="sgSectionFilter" class="w-full px-2.5 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg text-slate-800">
-              <option value="all">Semua Bagian</option>
-              <option value="Cutting">Cutting</option>
-              <option value="Sewing">Sewing</option>
-              <option value="Kancing">Kancing</option>
-            </select>
           </div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5">
-          <input id="sgSearch" type="text" placeholder="Cari nama tukang, kode JO, atau keterangan..." class="flex-1 min-w-[200px] px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600" />
-          <button type="button" id="btnSgResetFilter" class="px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Reset Filter</button>
-          <span id="sgPeriodBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Cut-off Aktif</span>
+          <select id="sgSectionFilter" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg text-slate-800">
+            <option value="all">Semua Bagian</option>
+            <option value="Cutting">Cutting</option>
+            <option value="Sewing">Sewing</option>
+            <option value="Kancing">Kancing</option>
+          </select>
+          <input id="sgSearch" type="text" placeholder="Cari nama tukang, kode JO, produk, atau keterangan..." class="flex-1 min-w-[180px] px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          <button type="button" id="btnSgResetFilter" class="px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Minggu Ini</button>
+          <span id="sgPeriodBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">Cut-off Aktif</span>
         </div>
       </div>
 
@@ -1517,6 +1516,7 @@
       kpiPcManualItems: [],
       slipGajiLogs: [],
       slipGajiRecapArchives: [],
+      slipGajiCutoffs: {},
       kpiPicManualItems: [],
       kpiLeaderManualItems: []
     };
@@ -1640,6 +1640,7 @@
         kpiPcManualItems: Array.isArray(obj.kpiPcManualItems) ? obj.kpiPcManualItems : [],
         slipGajiLogs: Array.isArray(obj.slipGajiLogs) ? obj.slipGajiLogs : [],
         slipGajiRecapArchives: Array.isArray(obj.slipGajiRecapArchives) ? obj.slipGajiRecapArchives : [],
+        slipGajiCutoffs: (obj.slipGajiCutoffs && typeof obj.slipGajiCutoffs === 'object' && !Array.isArray(obj.slipGajiCutoffs)) ? obj.slipGajiCutoffs : {},
         kpiPicManualItems: Array.isArray(obj.kpiPicManualItems) ? obj.kpiPicManualItems : [],
         kpiLeaderManualItems: Array.isArray(obj.kpiLeaderManualItems) ? obj.kpiLeaderManualItems : []
       };
@@ -2365,6 +2366,8 @@
       if (addHppBtn) addHppBtn.classList.toggle('hidden', !canEditHpp());
       const addSgBtn = document.getElementById('btnAddSlipGaji');
       if (addSgBtn) addSgBtn.classList.toggle('hidden', !canEditSlipGaji());
+      const confSgBtn = document.getElementById('btnSgConfirmCutoff');
+      if (confSgBtn) confSgBtn.classList.toggle('hidden', !canEditSlipGaji());
       const hppQueueBtn = document.getElementById('btnHppQueue');
       if (hppQueueBtn) hppQueueBtn.classList.toggle('hidden', !canEditHpp());
 
@@ -5065,13 +5068,15 @@
     function renderMonthlyPerf() {
       const rawVal = document.getElementById('monthlyPerfSelect').value || '0';
       const isQuarter = /^q[1-4]$/.test(rawVal);
-      const m = isQuarter ? getQuarterMetrics(rawVal) : getMonthMetrics(Number(rawVal) || 0);
+      const mIdx = Number(rawVal) || 0;
+      const m = isQuarter ? getQuarterMetrics(rawVal) : getMonthMetrics(mIdx);
+      const periodText = isQuarter ? `Kuartal ${rawVal.toUpperCase()}` : `bulan ${MONTHS_ID[mIdx]}`;
 
       document.getElementById('monthlyKpiCards').innerHTML = `
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <p class="text-xs text-slate-500">Pencapaian Produksi</p>
           <p class="text-2xl font-bold text-slate-900 mt-1">${m.qty.toLocaleString('id-ID')} pcs</p>
-          <p class="text-xs mt-1 text-slate-500 font-medium">${m.jos.length} Job Order bulan ini</p>
+          <p class="text-xs mt-1 text-slate-500 font-medium">${m.jos.length} Job Order ${isQuarter ? 'kuartal ini' : 'bulan ini'}</p>
         </div>
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
           <p class="text-xs text-slate-500">Quality (Target ${TARGET_QUALITY}%)</p>
@@ -5110,7 +5115,7 @@
 
       const list = document.getElementById('monthlyJoBreakdown');
       if (m.jos.length === 0) {
-        list.innerHTML = `<p class="text-xs text-slate-500">Belum ada Job Order dengan deadline di bulan ${MONTHS_ID[mIdx]} ${selectedYear}.</p>`;
+        list.innerHTML = `<p class="text-xs text-slate-500">Belum ada Job Order dengan deadline di ${periodText} ${selectedYear}.</p>`;
       } else {
         list.innerHTML = m.jos.map(j => {
           const dlProd = j.deadlineProduksi || j.deadline;
@@ -7454,95 +7459,151 @@
       }, 0);
     }
 
-    function syncSgCutoffDatesFromWeek() {
+    function getSgCutoffKey(fromIso, toIso) {
+      return `${String(fromIso || '').trim()}_${String(toIso || '').trim()}`;
+    }
+
+    function getSgCutoffMeta(fromIso, toIso) {
+      if (!data.slipGajiCutoffs || typeof data.slipGajiCutoffs !== 'object') data.slipGajiCutoffs = {};
+      return data.slipGajiCutoffs[getSgCutoffKey(fromIso, toIso)] || null;
+    }
+
+    function getSgCutoffOptions() {
+      const now = new Date();
+      const todayIso = toIsoDateLocal(now);
+      const curMf = getWeekMonFri(now);
+      const byKey = new Map();
+
+      const addMonFriForDate = dObj => {
+        const mf = getWeekMonFri(dObj);
+        const key = getSgCutoffKey(mf.fromIso, mf.toIso);
+        if (!byKey.has(key)) {
+          byKey.set(key, { key, fromIso: mf.fromIso, toIso: mf.toIso });
+        }
+      };
+
+      // 8 minggu terakhir sampai minggu ini + 1 minggu ke depan
+      for (let w = -8; w <= 1; w++) {
+        const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + (w * 7));
+        addMonFriForDate(d);
+      }
+      // Sertakan juga cut-off dari riwayat slip gaji yang sudah ada
+      (data.slipGajiLogs || []).forEach(s => {
+        if (!s || !s.inputDate || s.inputDate.length < 10) return;
+        const [yy, mm, dd] = s.inputDate.slice(0, 10).split('-').map(Number);
+        if (yy && mm && dd) addMonFriForDate(new Date(yy, mm - 1, dd));
+      });
+      // Sertakan juga cut-off yang sudah dikonfirmasi
+      Object.values(data.slipGajiCutoffs || {}).forEach(c => {
+        if (c && c.fromIso && c.toIso) {
+          const k = getSgCutoffKey(c.fromIso, c.toIso);
+          if (!byKey.has(k)) byKey.set(k, { key: k, fromIso: c.fromIso, toIso: c.toIso });
+        }
+      });
+
+      return Array.from(byKey.values())
+        .sort((a, b) => b.fromIso.localeCompare(a.fromIso))
+        .map(item => {
+          const isCurrent = item.fromIso === curMf.fromIso && item.toIso === curMf.toIso;
+          const isConfirmed = !!getSgCutoffMeta(item.fromIso, item.toIso);
+          const hasLogs = (data.slipGajiLogs || []).some(s => {
+            const d = String(s && s.inputDate || '').slice(0, 10);
+            return d && d >= item.fromIso && d <= item.toIso;
+          });
+          const statusTag = isConfirmed
+            ? '✅ Terkonfirmasi'
+            : (isCurrent ? '🟢 Minggu Ini (Belum Konfirmasi)' : (item.toIso < todayIso ? '🟡 Belum Dikonfirmasi' : '⚪ Mendatang'));
+          return { ...item, isCurrent, isConfirmed, hasLogs, statusTag };
+        });
+    }
+
+    function syncSgRealtimeBadge() {
+      const now = new Date();
+      const badge = document.getElementById('sgRealtimePeriodBadge');
+      if (badge) {
+        badge.textContent = `Realtime: ${MONTHS_ID[now.getMonth()]} ${now.getFullYear()}`;
+      }
       const mSel = document.getElementById('sgMonthFilter');
       const ySel = document.getElementById('sgYearFilter');
-      const wSel = document.getElementById('sgWeekFilter');
-      const fEl = document.getElementById('sgDateFrom');
-      const tEl = document.getElementById('sgDateTo');
-      if (!mSel || !ySel || !wSel || !fEl || !tEl) return;
-      if (mSel.value === 'all' || /^q[1-4]$/.test(mSel.value) || wSel.value === 'all') {
-        fEl.value = '';
-        tEl.value = '';
-        return;
+      if (mSel) {
+        if (!mSel.options.length) {
+          mSel.innerHTML = MONTHS_ID.map((mn, i) => `<option value="${i}">${mn}</option>`).join('');
+        }
+        mSel.value = String(now.getMonth());
       }
-      const wks = getMonthWorkWeeks(Number(ySel.value) || selectedYear, Number(mSel.value));
-      const wk = wks.find(w => w.week === Number(wSel.value));
-      if (wk) {
-        fEl.value = wk.fromIso;
-        tEl.value = wk.toIso;
+      if (ySel) {
+        const curY = now.getFullYear();
+        if (!Array.from(ySel.options).some(o => Number(o.value) === curY)) {
+          ySel.innerHTML = `<option value="${curY}">${curY}</option>`;
+        }
+        ySel.value = String(curY);
       }
     }
 
     function ensureSlipGajiFilters() {
-      const mSel = document.getElementById('sgMonthFilter');
-      const ySel = document.getElementById('sgYearFilter');
-      const wSel = document.getElementById('sgWeekFilter');
+      syncSgRealtimeBadge();
+      const cSel = document.getElementById('sgCutoffSelect');
       const fEl = document.getElementById('sgDateFrom');
       const tEl = document.getElementById('sgDateTo');
-      if (!mSel || !ySel) return { mVal: 'all', yVal: selectedYear, wVal: 'all', from: '', to: '', secVal: 'all', q: '' };
+      const now = new Date();
+      const curMf = getWeekMonFri(now);
+      if (!cSel || !fEl || !tEl) {
+        return { mVal: String(now.getMonth()), yVal: now.getFullYear(), wVal: 'all', from: curMf.fromIso, to: curMf.toIso, secVal: 'all', q: '' };
+      }
 
-      const yearsSet = new Set([selectedYear, new Date().getFullYear(), 2026, 2027]);
-      (data.slipGajiLogs || []).forEach(s => {
-        if (s && s.periodYear) yearsSet.add(Number(s.periodYear));
-        if (s && s.inputDate && s.inputDate.length >= 4) yearsSet.add(Number(s.inputDate.slice(0, 4)));
-      });
-      (data.slipGajiRecapArchives || []).forEach(a => {
-        if (a && a.periodYear) yearsSet.add(Number(a.periodYear));
-      });
-      const prevY = ySel.value;
-      const sortedYears = Array.from(yearsSet).filter(n => Number.isFinite(n) && n >= 2000).sort((a, b) => a - b);
-      ySel.innerHTML = sortedYears.map(y => `<option value="${y}">${y}</option>`).join('');
+      const opts = getSgCutoffOptions();
+      const prevKey = fEl.value && tEl.value ? getSgCutoffKey(fEl.value, tEl.value) : (cSel.value || getSgCutoffKey(curMf.fromIso, curMf.toIso));
+      cSel.innerHTML = opts.map(o => `<option value="${escJoAttr(o.key)}">Sen ${formatDateID(o.fromIso)} – Jum ${formatDateID(o.toIso)}  •  ${o.statusTag}${o.hasLogs ? '' : ''}</option>`).join('')
+        + `<option value="custom">📅 Rentang Tanggal Manual...</option>`;
 
-      if (!sgFiltersInited || !mSel.options.length) {
-        const now = new Date();
-        const curY = now.getFullYear();
-        const curM = now.getMonth();
-        mSel.innerHTML = `<option value="all">Semua Bulan</option>` +
-          getQuarterOptionsHtml() +
-          MONTHS_ID.map((mn, i) => `<option value="${i}">${mn}</option>`).join('');
-        mSel.value = String(curM);
-        ySel.value = String(sortedYears.includes(curY) ? curY : selectedYear);
-        const curW = getCurrentWeekIndexInMonth(Number(ySel.value), curM, now);
-        if (wSel) wSel.value = String(curW);
-        const mf = getWeekMonFri(now);
-        if (fEl) fEl.value = mf.fromIso;
-        if (tEl) tEl.value = mf.toIso;
+      if (!sgFiltersInited) {
+        fEl.value = curMf.fromIso;
+        tEl.value = curMf.toIso;
+        const curKey = getSgCutoffKey(curMf.fromIso, curMf.toIso);
+        cSel.value = opts.some(o => o.key === curKey) ? curKey : 'custom';
 
-        ['sgMonthFilter', 'sgYearFilter', 'sgWeekFilter'].forEach(id => {
+        cSel.addEventListener('change', () => {
+          if (cSel.value !== 'custom') {
+            const [fi, ti] = cSel.value.split('_');
+            if (fi && ti) { fEl.value = fi; tEl.value = ti; }
+          }
+          renderSlipGajiDashboard();
+        });
+        ['sgDateFrom', 'sgDateTo'].forEach(id => {
           document.getElementById(id)?.addEventListener('change', () => {
-            syncSgCutoffDatesFromWeek();
+            const k = getSgCutoffKey(fEl.value, tEl.value);
+            cSel.value = Array.from(cSel.options).some(o => o.value === k) ? k : 'custom';
             renderSlipGajiDashboard();
           });
         });
-        ['sgDateFrom', 'sgDateTo', 'sgSectionFilter'].forEach(id => {
-          document.getElementById(id)?.addEventListener('change', renderSlipGajiDashboard);
-        });
+        document.getElementById('sgSectionFilter')?.addEventListener('change', renderSlipGajiDashboard);
         document.getElementById('sgSearch')?.addEventListener('input', renderSlipGajiDashboard);
         document.getElementById('btnSgResetFilter')?.addEventListener('click', () => {
           const nw = new Date();
-          mSel.value = String(nw.getMonth());
-          ySel.value = String(nw.getFullYear());
-          if (wSel) wSel.value = String(getCurrentWeekIndexInMonth(nw.getFullYear(), nw.getMonth(), nw));
           const mf2 = getWeekMonFri(nw);
-          if (fEl) fEl.value = mf2.fromIso;
-          if (tEl) tEl.value = mf2.toIso;
+          fEl.value = mf2.fromIso;
+          tEl.value = mf2.toIso;
+          const k2 = getSgCutoffKey(mf2.fromIso, mf2.toIso);
+          cSel.value = Array.from(cSel.options).some(o => o.value === k2) ? k2 : 'custom';
           const sEl = document.getElementById('sgSectionFilter'); if (sEl) sEl.value = 'all';
           const qEl = document.getElementById('sgSearch'); if (qEl) qEl.value = '';
           renderSlipGajiDashboard();
         });
         sgFiltersInited = true;
       } else {
-        if (prevY && sortedYears.includes(Number(prevY))) ySel.value = prevY;
-        else ySel.value = String(sortedYears.includes(selectedYear) ? selectedYear : new Date().getFullYear());
+        cSel.value = opts.some(o => o.key === prevKey) ? prevKey : 'custom';
       }
 
+      const activeFrom = fEl.value || curMf.fromIso;
+      const activeTo = tEl.value || curMf.toIso;
+      const [fy, fm] = activeFrom.split('-').map(Number);
+
       return {
-        mVal: mSel.value,
-        yVal: Number(ySel.value) || selectedYear,
-        wVal: wSel?.value || 'all',
-        from: fEl?.value || '',
-        to: tEl?.value || '',
+        mVal: String((fm || (now.getMonth() + 1)) - 1),
+        yVal: fy || now.getFullYear(),
+        wVal: 'all',
+        from: activeFrom,
+        to: activeTo,
         secVal: document.getElementById('sgSectionFilter')?.value || 'all',
         q: (document.getElementById('sgSearch')?.value || '').trim().toLowerCase()
       };
@@ -7550,24 +7611,13 @@
 
     function matchSlipRecordPeriod(rec, f) {
       if (!rec) return false;
-      if (f.from || f.to) {
-        const d = String(rec.inputDate || '').slice(0, 10);
-        if (d) {
-          if (f.from && d < f.from) return false;
-          if (f.to && d > f.to) return false;
-        } else {
-          if (Number(rec.periodYear) !== f.yVal) return false;
-          if (!matchPeriodFilterValue(Number(rec.periodMonth), f.mVal)) return false;
-          if (f.wVal !== 'all' && Number(rec.periodWeek) !== Number(f.wVal)) return false;
-        }
-      } else {
-        if (Number(rec.periodYear) !== f.yVal) return false;
-        if (!matchPeriodFilterValue(Number(rec.periodMonth), f.mVal)) return false;
-        if (f.wVal !== 'all' && Number(rec.periodWeek) !== Number(f.wVal)) return false;
-      }
+      const d = String(rec.inputDate || '').slice(0, 10);
+      if (f.from && d && d < f.from) return false;
+      if (f.to && d && d > f.to) return false;
+      if (!d && (f.from || f.to)) return false;
       if (f.secVal !== 'all' && rec.section !== f.secVal) return false;
       if (f.q) {
-        const hay = `${rec.workerName || ''} ${rec.section || ''} ${rec.joId || ''} ${rec.manualJo || ''} ${rec.note || ''}`.toLowerCase();
+        const hay = `${rec.workerName || ''} ${rec.section || ''} ${rec.joId || ''} ${rec.product || ''} ${rec.size || ''} ${rec.manualJo || ''} ${rec.note || ''}`.toLowerCase();
         if (!hay.includes(f.q)) return false;
       }
       return true;
@@ -7578,22 +7628,96 @@
       const list = (data.slipGajiLogs || []).filter(s => matchSlipRecordPeriod(s, f));
       const archives = (data.slipGajiRecapArchives || []).filter(a => {
         if (!a) return false;
-        if (Number(a.periodYear) !== f.yVal) return false;
-        if (!matchPeriodFilterValue(Number(a.periodMonth), f.mVal)) return false;
-        if (f.wVal !== 'all' && Number(a.periodWeek) !== Number(f.wVal)) return false;
         if (f.secVal !== 'all' && a.section !== f.secVal) return false;
         if (f.q) {
           const hay = `${a.workerName || ''} ${a.section || ''}`.toLowerCase();
           if (!hay.includes(f.q)) return false;
         }
-        return true;
+        const items = Array.isArray(a.items) ? a.items : [];
+        return items.some(it => {
+          const d = String(it && it.inputDate || '').slice(0, 10);
+          return d && (!f.from || d >= f.from) && (!f.to || d <= f.to);
+        });
       });
       list.sort((a, b) => String(b.inputDate || '').localeCompare(String(a.inputDate || '')));
-      let periodLabel = f.from || f.to
-        ? `Senin–Jumat: ${f.from ? formatDateID(f.from) : '...'} s/d ${f.to ? formatDateID(f.to) : '...'}`
-        : getPeriodFilterLabel(f.mVal, f.yVal);
-      if (f.wVal !== 'all' && !/^q[1-4]$/.test(f.mVal) && f.mVal !== 'all' && !f.from && !f.to) periodLabel += ` • Minggu ${f.wVal}`;
-      return { list, archives, periodLabel, filter: f };
+      const conf = getSgCutoffMeta(f.from, f.to);
+      const statusTxt = conf ? '✅ Terkonfirmasi' : '🟡 Menunggu Konfirmasi';
+      const periodLabel = `Sen–Jum: ${formatDateID(f.from)} s/d ${formatDateID(f.to)} • ${statusTxt}`;
+      return { list, archives, periodLabel, filter: f, cutoffMeta: conf };
+    }
+
+    function openSgConfirmCutoffModal(afterConfirmCallback = null, workerKeyForPreview = null) {
+      const { list, filter, cutoffMeta } = getFilteredSlipGajiLogs();
+      const fromIso = filter.from;
+      const toIso = filter.to;
+      const key = getSgCutoffKey(fromIso, toIso);
+      const totQty = list.reduce((t, s) => t + (Number(s.qty) || 0), 0);
+      const totUpah = list.reduce((t, s) => t + (Number(s.qty) || 0) * (Number(s.pricePerPcs) || 0), 0);
+      const workerCnt = new Set(list.map(s => `${String(s.workerName || '').trim().toLowerCase()}||${s.section || ''}`)).size;
+      const isAdmin = canEditSlipGaji();
+
+      openModal(cutoffMeta ? 'Status Cut-Off Tanggal Gajian' : 'Konfirmasi Cut-Off Sebelum Lihat Slip Gaji', `
+        <div class="space-y-3">
+          <div class="p-3 rounded-xl ${cutoffMeta ? 'bg-emerald-50 border border-emerald-200' : 'bg-amber-50 border border-amber-300'} text-xs space-y-1">
+            <p class="font-extrabold ${cutoffMeta ? 'text-emerald-900' : 'text-amber-900'}">
+              ${cutoffMeta ? '✅ Cut-Off Sudah Dikonfirmasi' : '🟡 Cut-Off Belum Dikonfirmasi'}
+            </p>
+            <p class="text-slate-700">Periode Cut-Off (Senin–Jumat): <strong>${formatDateID(fromIso)} – ${formatDateID(toIso)}</strong></p>
+            ${cutoffMeta ? `<p class="text-[11px] text-emerald-700">Dikonfirmasi oleh <strong>${escJoAttr(cutoffMeta.confirmedBy || 'Admin')}</strong> pada ${escJoAttr(cutoffMeta.confirmedAtLabel || '-')}</p>` : '<p class="text-[11px] text-amber-800">Pastikan seluruh data kerja Senin–Jumat pada periode ini sudah lengkap sebelum menerbitkan slip gaji.</p>'}
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+              <p class="text-[10px] text-slate-500">Tukang</p>
+              <p class="text-sm font-extrabold text-slate-900">${workerCnt}</p>
+            </div>
+            <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+              <p class="text-[10px] text-slate-500">Total Qty</p>
+              <p class="text-sm font-extrabold text-blue-900">${totQty.toLocaleString('id-ID')} pcs</p>
+            </div>
+            <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200">
+              <p class="text-[10px] text-emerald-700">Total Gaji</p>
+              <p class="text-sm font-extrabold text-emerald-800">${fmtRupiahSg(totUpah)}</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="flex-1 px-3 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Tutup</button>
+            ${workerKeyForPreview ? `<button type="button" id="btnSgPreviewOnly" class="flex-1 px-3 py-2 text-xs font-bold text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg">Lihat Preview Saja</button>` : ''}
+            ${isAdmin && !cutoffMeta ? `<button type="button" id="btnSgDoConfirm" class="flex-1 px-3 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg">${workerKeyForPreview ? 'Konfirmasi & Lihat Slip' : 'Konfirmasi Cut-Off'}</button>` : ''}
+            ${isAdmin && cutoffMeta ? `<button type="button" id="btnSgUnconfirm" class="flex-1 px-3 py-2 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg">Batalkan Konfirmasi</button>` : ''}
+          </div>
+        </div>
+      `);
+
+      document.getElementById('btnSgPreviewOnly')?.addEventListener('click', () => {
+        closeModal();
+        if (typeof afterConfirmCallback === 'function') afterConfirmCallback(true);
+      });
+      document.getElementById('btnSgDoConfirm')?.addEventListener('click', () => {
+        if (!data.slipGajiCutoffs || typeof data.slipGajiCutoffs !== 'object') data.slipGajiCutoffs = {};
+        const now = new Date();
+        data.slipGajiCutoffs[key] = {
+          fromIso,
+          toIso,
+          workerCount: workerCnt,
+          totalQty: totQty,
+          totalUpah: totUpah,
+          confirmedBy: currentRole,
+          confirmedAt: now.toISOString(),
+          confirmedAtLabel: `${formatDateID(toIsoDateLocal(now))} ${now.toTimeString().slice(0, 5)}`
+        };
+        saveData();
+        renderSlipGajiDashboard();
+        closeModal();
+        showToast(`Cut-off ${formatDateID(fromIso)} – ${formatDateID(toIso)} berhasil dikonfirmasi`);
+        if (typeof afterConfirmCallback === 'function') afterConfirmCallback(false);
+      });
+      document.getElementById('btnSgUnconfirm')?.addEventListener('click', () => {
+        if (data.slipGajiCutoffs) delete data.slipGajiCutoffs[key];
+        saveData();
+        renderSlipGajiDashboard();
+        closeModal();
+        showToast('Konfirmasi cut-off dibatalkan');
+      });
     }
 
     function archiveSlipItemIntoRecap(s) {
@@ -7679,8 +7803,14 @@
       if (addBtn) addBtn.classList.toggle('hidden', !canEditSlipGaji());
       if (!recapBody || !detailBody) return;
 
-      const { list, archives, periodLabel } = getFilteredSlipGajiLogs();
-      if (periodBadge) periodBadge.textContent = periodLabel;
+      const { list, archives, periodLabel, filter } = getFilteredSlipGajiLogs();
+      if (periodBadge) {
+        periodBadge.textContent = periodLabel;
+        const isConf = !!getSgCutoffMeta(filter.from, filter.to);
+        periodBadge.className = isConf
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200';
+      }
 
       const oldCount = (data.slipGajiLogs || []).filter(s => isSlipOlderThan3Months(s.inputDate)).length;
       if (archBtn) {
@@ -7869,6 +7999,7 @@
 
           <!-- SINGLE MANUAL BOX (EDIT MODE / JO MANUAL / JO TANPA PRODUK) -->
           <div id="sgSingleBox" class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <p id="sgSingleLockHint" class="hidden text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">Pilih JO (atau isi JO Manual) terlebih dahulu untuk menginput Produk, Size, Qty &amp; Harga.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <div>
                 <label class="block text-[10px] font-semibold text-slate-500 mb-0.5">Produk</label>
@@ -8102,8 +8233,10 @@
 
       function syncSgMode(resetBlocks = false) {
         const isMan = manualToggle.checked;
+        const manualInpEl = document.getElementById('sgManualJoInput');
+        const hasJoSource = existing ? true : (isMan ? !!String(manualInpEl?.value || '').trim() : !!joSel.value);
         const comps = getActiveJoComps();
-        sgUseMultiProd = !existing && !isMan && comps.length > 0;
+        sgUseMultiProd = !existing && !isMan && hasJoSource && comps.length > 0;
         multiProdBox.classList.toggle('hidden', !sgUseMultiProd);
         singleBox.classList.toggle('hidden', sgUseMultiProd);
 
@@ -8114,6 +8247,19 @@
           } else {
             refreshSgSizeLabelsAllBlocks();
           }
+        } else {
+          const locked = !hasJoSource;
+          const lockHint = document.getElementById('sgSingleLockHint');
+          if (lockHint) lockHint.classList.toggle('hidden', !locked);
+          ['sgProductInput', 'sgSizeInput', 'sgQtyInput', 'sgPriceInput'].forEach(id => {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.disabled = locked;
+            el.classList.toggle('bg-slate-100', locked);
+            el.classList.toggle('text-slate-400', locked);
+            el.classList.toggle('cursor-not-allowed', locked);
+            el.classList.toggle('bg-white', !locked);
+          });
         }
         updateSlipPreview();
       }
@@ -8142,6 +8288,7 @@
       }
 
       document.getElementById('btnSgAddProdBlock')?.addEventListener('click', () => addSgProductBlock());
+      document.getElementById('sgManualJoInput')?.addEventListener('input', () => syncSgMode(false));
       manualToggle.addEventListener('change', () => { syncSgMode(true); updateQuotaHint(); });
       joSel.addEventListener('change', () => { syncSgMode(true); updateQuotaHint(); });
       secSel.addEventListener('change', updateQuotaHint);
@@ -8351,9 +8498,12 @@
     }
 
     // Pop-up rincian slip gaji SETIAP MINGGU pada bulan berjalan / bulan yang dipilih
-    function openWorkerMonthlySlipModal(recapKey) {
+    function openWorkerMonthlySlipModal(recapKey, bypassConfirm = false) {
       if (!canViewSlipGaji()) return;
-      const { filter } = getFilteredSlipGajiLogs();
+      const { filter, cutoffMeta } = getFilteredSlipGajiLogs();
+      if (!bypassConfirm && !cutoffMeta) {
+        return openSgConfirmCutoffModal(() => openWorkerMonthlySlipModal(recapKey, true), recapKey);
+      }
       const [wLower, sec] = String(recapKey || '').split('||');
       const now = new Date();
       const targetYear = filter.yVal || now.getFullYear();
@@ -8393,11 +8543,13 @@
         const rows = combined.length ? combined.map((s, i) => {
           const up = (Number(s.qty) || 0) * (Number(s.pricePerPcs) || 0);
           const joTxt = s.isManualJo ? `Manual: ${s.manualJo}` : s.joId;
+          const pBadge = s.product ? ` <span class="text-[9px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold">${escJoAttr(s.product)}</span>` : '';
+          const szBadge = s.size ? ` <span class="text-[9px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 font-bold">Size: ${escJoAttr(s.size)}</span>` : '';
           return `
             <tr class="border-b border-slate-100 last:border-0">
               <td class="py-1.5 px-2 text-center text-slate-500">${i + 1}</td>
               <td class="py-1.5 px-2 whitespace-nowrap">${formatDateID(s.inputDate)}</td>
-              <td class="py-1.5 px-2">${escJoAttr(joTxt)}${s.archived ? ' <span class="text-[9px] px-1 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Arsip</span>' : ''}${s.note ? `<div class="text-[10px] text-slate-500">${escJoAttr(s.note)}</div>` : ''}</td>
+              <td class="py-1.5 px-2">${escJoAttr(joTxt)}${pBadge}${szBadge}${s.archived ? ' <span class="text-[9px] px-1 py-0.5 rounded bg-amber-100 text-amber-800 font-bold">Arsip</span>' : ''}${s.note ? `<div class="text-[10px] text-slate-500">${escJoAttr(s.note)}</div>` : ''}</td>
               <td class="py-1.5 px-2 text-right font-semibold">${Number(s.qty || 0).toLocaleString('id-ID')}</td>
               <td class="py-1.5 px-2 text-right">${fmtRupiahSg(s.pricePerPcs)}</td>
               <td class="py-1.5 px-2 text-right font-bold text-slate-900">${fmtRupiahSg(up)}</td>
@@ -11099,7 +11251,7 @@
       if (!canEditHpp()) return showNoAccessPopup('Hanya <strong>Admin</strong> yang dapat menginput atau mengedit HPP.');
       if (!Array.isArray(data.hppLogs)) data.hppLogs = [];
       if (!data.jobOrders.length) {
-        alert('Belum ada data Job Order. Silakan input Job Order terlebih dahulu di menu Database Job Order.');
+        showToast('Belum ada data Job Order. Silakan input Job Order terlebih dahulu di menu Database Job Order.');
         return;
       }
       const existing = editKey ? data.hppLogs.find(h => getHppEntryKey(h) === editKey) : null;
