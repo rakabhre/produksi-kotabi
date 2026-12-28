@@ -739,7 +739,7 @@
               <i data-lucide="award" class="w-5 h-5 text-amber-500"></i>
               <span>KPI Leader Produksi — Target 2027</span>
             </h2>
-            <p class="text-xs text-slate-500 mt-1">Target KPI tahun <strong>2027</strong>: Output produksi (66.462 pcs/thn), on-time produksi (60%), biaya jasa sesuai standar (HPP), reject (≤5%), Culture Fit, &amp; Execution Game (OKR).</p>
+            <p class="text-xs text-slate-500 mt-1">Target KPI tahun <strong>2027</strong>: Output produksi (66.462 pcs/thn), on-time produksi (90%), biaya jasa sesuai standar (HPP), reject (≤5%), Culture Fit, &amp; Execution Game (OKR).</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="kpiLeaderMonthFilter" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg text-slate-800"></select>
@@ -831,7 +831,7 @@
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <h4 class="text-xs font-bold text-slate-800">Rincian Target Output &amp; Performa Bulanan — KPI Leader 2027 (Total 66.462 pcs/tahun)</h4>
-          <span class="text-[10px] text-slate-500">Q1: 11.630 • Q2: 16.616 • Q3: 21.046 • Q4: 17.170</span>
+          <span class="text-[10px] text-slate-500">Rata-rata flat: 5.538,5 pcs/bulan • 16.615,5 pcs/kuartal (Q1–Q4 sama)</span>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-xs text-left border-collapse">
@@ -960,7 +960,7 @@
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <h4 id="kpiPicMonthlyTitle" class="text-xs font-bold text-slate-800">Rincian Target Output Jahit Bulanan — PIC Dani (Total 40.662 pcs/tahun)</h4>
-          <span id="kpiPicMonthlyQuarterHint" class="text-[10px] text-slate-500">Q1: 6.230 • Q2: 9.116 • Q3: 13.546 • Q4: 11.770</span>
+          <span id="kpiPicMonthlyQuarterHint" class="text-[10px] text-slate-500">Rata-rata flat: 3.388,5 pcs/bulan • 10.165,5 pcs/kuartal (Q1–Q4 sama)</span>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-xs text-left border-collapse">
@@ -1492,7 +1492,7 @@
       'Masuk Gudang'
     ];
     const TARGET_QUALITY = 100;
-    const TARGET_OT_PROD = 87;
+    const TARGET_OT_PROD = 90;
     const TARGET_OT_DELIV = 87;
     const STORAGE_KEY = 'garmenflow_2027_clean_v1';
     const CLOUD_CFG_KEY = 'garmenflow_cloud_cfg_v1';
@@ -7826,13 +7826,8 @@
     }
 
     // ============== 9A. KPI LEADER PRODUKSI (TARGET 2027) ==============
-    // Q1=11630, Q2=16616, Q3=21046, Q4=17170 -> Total=66462 pcs/tahun
-    const KPI_LEADER_MONTHLY_TARGETS_2027 = [
-      3877, 3877, 3876, // Q1 = 11.630
-      5539, 5539, 5538, // Q2 = 16.616
-      7016, 7015, 7015, // Q3 = 21.046
-      5724, 5723, 5723  // Q4 = 17.170
-    ];
+    // Rata-rata flat per bulan: 66.462 / 12 = 5.538,5 pcs/bulan (16.615,5 pcs/kuartal)
+    const KPI_LEADER_MONTHLY_TARGETS_2027 = Array(12).fill(66462 / 12);
     let kpiLeaderFilterInited = false;
 
     function ensureKpiLeaderFilters() {
@@ -7908,6 +7903,18 @@
       return { totalOrder, totalReject, qcJoCount, pct };
     }
 
+    function computeQtyBreakdownByMode(jos) {
+      let setQty = 0, pcsQty = 0, aksQty = 0;
+      (jos || []).forEach(j => {
+        const q = Number(j.qty) || 0;
+        const m = (typeof getJoRawMode === 'function') ? getJoRawMode(j) : 'set';
+        if (m === 'aksesories') aksQty += q;
+        else if (m === 'pcs') pcsQty += q;
+        else setQty += q;
+      });
+      return { setQty, pcsQty, aksQty, total: setQty + pcsQty + aksQty };
+    }
+
     function computeOnTimeProdStatsForJos(jos) {
       const total = (jos || []).length;
       const onTime = (jos || []).filter(j => {
@@ -7943,14 +7950,15 @@
         return true;
       });
 
-      // 1. Output Produksi (bobot 20%, target 66.462/thn)
+      // 1. Output Produksi (bobot 20%, target 66.462/thn) = (Set + Tidak Set + Aksesories) / Target
       const targetQty = KPI_LEADER_MONTHLY_TARGETS_2027.reduce((sum, val, idx) => matchPeriodFilterValue(idx, mVal) ? sum + val : sum, 0);
-      const actualQty = periodJos.reduce((sum, j) => sum + (Number(j.qty) || 0), 0);
+      const qtyBr = computeQtyBreakdownByMode(periodJos);
+      const actualQty = qtyBr.total;
       const outputPct = targetQty > 0 ? (actualQty / targetQty) * 100 : null;
 
       // 2. Ketepatan Waktu Produksi (bobot 30%, target 60%)
       const ot = computeOnTimeProdStatsForJos(periodJos);
-      const otScore = ot.pct !== null ? Math.min(100, (ot.pct / 60) * 100) : null;
+      const otScore = ot.pct !== null ? Math.min(100, (ot.pct / 90) * 100) : null;
 
       // 3. Biaya Jasa Produksi Sesuai Standar (bobot 15%, target 100%, tarik dari menu HPP)
       const std = computeHppStandardStatsForJos(periodJos);
@@ -7983,16 +7991,16 @@
           weight: 20,
           capaian: outputPct !== null ? Math.min(100, outputPct) : null,
           met: outputPct !== null && outputPct >= 100,
-          note: outputPct !== null ? `${outputPct.toFixed(1)}% dari target (${periodJos.length} JO)` : 'Belum ada target'
+          note: outputPct !== null ? `${outputPct.toFixed(1)}% dari target • Set: ${qtyBr.setQty.toLocaleString('id-ID')} + Tidak Set: ${qtyBr.pcsQty.toLocaleString('id-ID')} + Aksesories: ${qtyBr.aksQty.toLocaleString('id-ID')} (${periodJos.length} JO)` : 'Belum ada target'
         },
         {
           no: 2,
           name: 'Ketepatan Waktu Produksi (On-Time)',
-          targetLabel: '60%',
+          targetLabel: '90%',
           realLabel: ot.pct !== null ? `${ot.pct.toFixed(1)}%` : '-',
           weight: 30,
           capaian: otScore,
-          met: ot.pct !== null && ot.pct >= 60,
+          met: ot.pct !== null && ot.pct >= 90,
           note: ot.total > 0 ? `${ot.onTime} JO tepat waktu dari ${ot.total} total JO` : 'Belum ada JO pada periode ini'
         },
         {
@@ -8095,8 +8103,8 @@
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
             <p class="text-[10px] font-medium text-slate-500">On-Time (30%)</p>
-            <p class="text-lg font-extrabold mt-1 ${ot.pct !== null && ot.pct >= 60 ? 'text-emerald-700' : 'text-amber-700'}">${fmtP(ot.pct)}</p>
-            <p class="text-[10px] text-slate-500 mt-0.5">${ot.onTime}/${ot.total} JO (tgt 60%)</p>
+            <p class="text-lg font-extrabold mt-1 ${ot.pct !== null && ot.pct >= 90 ? 'text-emerald-700' : 'text-amber-700'}">${fmtP(ot.pct)}</p>
+            <p class="text-[10px] text-slate-500 mt-0.5">${ot.onTime}/${ot.total} JO (tgt 90%)</p>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm">
             <p class="text-[10px] font-medium text-slate-500">Biaya Standar (15%)</p>
@@ -8177,7 +8185,7 @@
               <td class="px-3 py-2 text-right font-semibold text-blue-900">${tgt.toLocaleString('id-ID')}</td>
               <td class="px-3 py-2 text-right font-bold text-slate-900">${mQty.toLocaleString('id-ID')}</td>
               <td class="px-3 py-2 text-center font-bold ${mPct >= 100 ? 'text-emerald-700' : (mQty > 0 ? 'text-amber-700' : 'text-slate-400')}">${mQty > 0 ? mPct.toFixed(1) + '%' : '-'}</td>
-              <td class="px-3 py-2 text-center font-bold ${mOt.pct !== null ? (mOt.pct >= 60 ? 'text-emerald-700' : 'text-amber-700') : 'text-slate-400'}">${mOt.pct !== null ? mOt.pct.toFixed(1) + '%' : '-'}</td>
+              <td class="px-3 py-2 text-center font-bold ${mOt.pct !== null ? (mOt.pct >= 90 ? 'text-emerald-700' : 'text-amber-700') : 'text-slate-400'}">${mOt.pct !== null ? mOt.pct.toFixed(1) + '%' : '-'}</td>
               <td class="px-3 py-2 text-center font-bold ${mStd.pct !== null ? (mStd.pct >= 100 ? 'text-emerald-700' : 'text-amber-700') : 'text-slate-400'}">${mStd.pct !== null ? mStd.pct.toFixed(1) + '%' : '-'}</td>
               <td class="px-3 py-2 text-center font-bold ${mRej.pct !== null ? (mRej.pct <= 5 ? 'text-emerald-700' : 'text-rose-600') : 'text-slate-400'}">${mRej.pct !== null ? mRej.pct.toFixed(2) + '%' : '-'}</td>
             </tr>
@@ -8326,13 +8334,8 @@
     // ============== 9B. KPI PIC (Dani, Tedy, Kartim) ==============
     const KPI_PIC_TABS = ['Dani', 'Tedy', 'Kartim'];
     let activeKpiPicTab = 'Dani';
-    // Q1=6230, Q2=9116, Q3=13546, Q4=11770 -> Total=40662 pcs/tahun (khusus PIC Dani)
-    const KPI_PIC_DANI_MONTHLY_TARGETS = [
-      2077, 2077, 2076, // Q1 = 6.230
-      3039, 3039, 3038, // Q2 = 9.116
-      4516, 4515, 4515, // Q3 = 13.546
-      3924, 3923, 3923  // Q4 = 11.770
-    ];
+    // Rata-rata flat per bulan: 40.662 / 12 = 3.388,5 pcs/bulan (10.165,5 pcs/kuartal)
+    const KPI_PIC_DANI_MONTHLY_TARGETS = Array(12).fill(40662 / 12);
     let kpiPicFilterInited = false;
 
     function selectKpiPicTab(picName) {
@@ -8410,9 +8413,9 @@
         if (noticeEl) { noticeEl.classList.add('hidden'); noticeEl.innerHTML = ''; }
         if (wHint) wHint.textContent = 'Bobot Target 2027: Output 30% • Reject 30% • Potongan & Upah 20% • Culture Fit 10% • Execution Game 10%';
         if (mTitle) mTitle.textContent = 'Rincian Target Output Jahit 2027 — PIC Dani (Total 40.662 pcs/tahun)';
-        if (mQHint) mQHint.textContent = 'Q1: 6.230 • Q2: 9.116 • Q3: 13.546 • Q4: 11.770';
+        if (mQHint) mQHint.textContent = 'Rata-rata flat: 3.388,5 pcs/bulan • 10.165,5 pcs/kuartal (Q1–Q4 sama)';
       } else {
-        if (hSub) hSub.innerHTML = `Target KPI <strong>2027</strong> — PIC <strong>${picName}</strong>: Tingkat reject (&lt;5%), ketepatan waktu produksi (60%), biaya jasa sesuai standar (HPP), Culture Fit, &amp; Execution Game (OKR).`;
+        if (hSub) hSub.innerHTML = `Target KPI <strong>2027</strong> — PIC <strong>${picName}</strong>: Tingkat reject (&lt;5%), ketepatan waktu produksi (90%), biaya jasa sesuai standar (HPP), Culture Fit, &amp; Execution Game (OKR).`;
         if (noticeEl) {
           noticeEl.classList.remove('hidden');
           noticeEl.innerHTML = `Catatan bobot: Total bobot terkonfigurasi untuk PIC <strong>${picName}</strong> saat ini adalah <strong>90%</strong> (Reject 30% + On-Time 30% + Biaya Standar 10% + Culture Fit 10% + Execution Game 10%).`;
@@ -8438,11 +8441,12 @@
 
       const periodJos = picJosAll.filter(matchPeriodJo);
 
-      // 1. Output Jahit (bobot 30%)
+      // 1. Output Jahit (bobot 30%) = (Set + Tidak Set + Aksesories) / Target
       const targetQty = isDani
         ? KPI_PIC_DANI_MONTHLY_TARGETS.reduce((sum, val, idx) => matchPeriodFilterValue(idx, mVal) ? sum + val : sum, 0)
         : 0;
-      const actualQty = periodJos.reduce((sum, j) => sum + (Number(j.qty) || 0), 0);
+      const picQtyBr = computeQtyBreakdownByMode(periodJos);
+      const actualQty = picQtyBr.total;
       const outputPct = targetQty > 0 ? (actualQty / targetQty) * 100 : null;
 
       // 2. Tingkat Reject Jahitan (bobot 30%, target < 5%, tarik average QC Rate)
@@ -8500,7 +8504,7 @@
       const execAvg = execScored.length ? execScored.reduce((a, b) => a + Number(b.score), 0) / execScored.length : null;
 
       const otPic = computeOnTimeProdStatsForJos(periodJos);
-      const otPicScore = otPic.pct !== null ? Math.min(100, (otPic.pct / 60) * 100) : null;
+      const otPicScore = otPic.pct !== null ? Math.min(100, (otPic.pct / 90) * 100) : null;
       const stdPic = computeHppStandardStatsForJos(periodJos);
       const totalWeightCfg = isDani ? 100 : 90;
 
@@ -8514,7 +8518,7 @@
           capaian: outputPct !== null ? Math.min(100, outputPct) : null,
           met: outputPct !== null && outputPct >= 100,
           note: outputPct !== null
-            ? `${outputPct.toFixed(1)}% dari target (${periodJos.length} JO PIC Dani)`
+            ? `${outputPct.toFixed(1)}% dari target • Set: ${picQtyBr.setQty.toLocaleString('id-ID')} + Tidak Set: ${picQtyBr.pcsQty.toLocaleString('id-ID')} + Aksesories: ${picQtyBr.aksQty.toLocaleString('id-ID')} (${periodJos.length} JO)`
             : 'Belum ada target output'
         },
         {
@@ -8581,11 +8585,11 @@
         {
           no: 2,
           name: `Ketepatan Waktu Produksi (PIC ${picName})`,
-          targetLabel: '60%',
+          targetLabel: '90%',
           realLabel: otPic.pct !== null ? `${otPic.pct.toFixed(1)}%` : '-',
           weight: 30,
           capaian: otPicScore,
-          met: otPic.pct !== null && otPic.pct >= 60,
+          met: otPic.pct !== null && otPic.pct >= 90,
           note: otPic.total > 0
             ? `${otPic.onTime} JO tepat waktu dari ${otPic.total} total JO PIC ${picName}`
             : `Belum ada JO PIC ${picName} pada periode ini`
@@ -8702,8 +8706,8 @@
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
             <p class="text-[10px] font-medium text-slate-500">On-Time Produksi (30%)</p>
-            <p class="text-xl font-extrabold mt-1 ${otPic.pct !== null && otPic.pct >= 60 ? 'text-emerald-700' : 'text-amber-700'}">${fmtP(otPic.pct)}</p>
-            <p class="text-[10px] text-slate-500 mt-1">${otPic.onTime}/${otPic.total} JO (tgt 60%)</p>
+            <p class="text-xl font-extrabold mt-1 ${otPic.pct !== null && otPic.pct >= 90 ? 'text-emerald-700' : 'text-amber-700'}">${fmtP(otPic.pct)}</p>
+            <p class="text-[10px] text-slate-500 mt-1">${otPic.onTime}/${otPic.total} JO (tgt 90%)</p>
           </div>
           <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm">
             <p class="text-[10px] font-medium text-slate-500">Biaya Standar (10%)</p>
