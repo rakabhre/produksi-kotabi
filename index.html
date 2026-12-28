@@ -3073,7 +3073,7 @@
             </div>
           </div>
           <div class="grid grid-cols-2 gap-3">
-            <div><label class="block text-xs font-medium text-slate-600 mb-1">Mitra Pengerjaan</label><input name="mitra" required value="${jo ? jo.mitra : 'Line Internal A'}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
+            <div><label class="block text-xs font-medium text-slate-600 mb-1">Mitra Pengerjaan</label><input name="mitra" required value="${jo ? escJoAttr(jo.mitra || '') : ''}" placeholder="Ketik nama mitra pengerjaan" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
             <div><label class="block text-xs font-medium text-slate-600 mb-1">PIC Job Order</label><select name="pic" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">${(() => { const cur = jo ? normalizePicName(jo.pic) : ''; const safe = s => String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); return `<option value="">— Pilih PIC —</option>` + PIC_JO_LIST.map(n => `<option value="${n}" ${cur === n ? 'selected' : ''}>${n}</option>`).join('') + (cur && !PIC_JO_LIST.includes(cur) ? `<option value="${safe(cur)}" selected>${safe(cur)} (Data Lama)</option>` : ''); })()}</select></div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
