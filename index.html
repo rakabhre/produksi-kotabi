@@ -2606,7 +2606,8 @@
         jo.qcPass = Math.min(totalQty, totalPass);
         jo.qcReject = Math.min(Math.max(0, totalQty - jo.qcPass), totalRej);
         jo.qcPassFromReject = Math.min(jo.qcPass, totalFromRej);
-        jo.fgUnfinished = Math.max(0, jo.qcPass - (Number(jo.fgReady) || 0));
+        jo.fgReady = Math.min(Math.max(0, Number(jo.fgReady) || 0), jo.qcPass);
+        jo.fgUnfinished = Math.max(0, jo.qcPass - jo.fgReady);
         return;
       }
       const qtyOrd = Number(jo.qty) || 0;
@@ -2616,7 +2617,29 @@
       jo.qcPass = Math.min(qtyOrd, setPass);
       jo.qcReject = Math.min(Math.max(0, qtyOrd - jo.qcPass), setRej);
       jo.qcPassFromReject = Math.max(0, jo.qcPass - setPassInitial);
-      jo.fgUnfinished = Math.max(0, jo.qcPass - (Number(jo.fgReady) || 0));
+      jo.fgReady = Math.min(Math.max(0, Number(jo.fgReady) || 0), jo.qcPass);
+      jo.fgUnfinished = Math.max(0, jo.qcPass - jo.fgReady);
+    }
+
+    function getJoFulfilledQcPass(jo, compOverrides = null) {
+      if (!jo) return 0;
+      const comps = getJoComponents(jo);
+      if (!comps.length) return Math.max(0, Number(jo.qcPass) || 0);
+      const getVal = c => {
+        const key = String(c.name || '').trim().toLowerCase();
+        if (compOverrides && Object.prototype.hasOwnProperty.call(compOverrides, key)) {
+          return Math.max(0, Number(compOverrides[key]) || 0);
+        }
+        return Math.max(0, Number(c.fgEntered) || 0);
+      };
+      if (getJoMode(jo) === 'pcs') {
+        const totalQty = comps.reduce((s, c) => s + Math.max(0, Number(c.qty) || 0), 0);
+        const totalPass = comps.reduce((s, c) => s + getVal(c), 0);
+        return Math.min(totalQty, totalPass);
+      }
+      const qtyOrd = Number(jo.qty) || 0;
+      const setPass = Math.min(...comps.map(c => getVal(c)));
+      return Math.min(qtyOrd, setPass);
     }
 
     function autoRecoverFgCountersFromLogs(activeJobs) {
@@ -3779,33 +3802,52 @@
           return setFgError('Isi minimal satu qty (> 0) sebelum menyimpan.');
         }
         let compNameLog = '';
+        const curReady = Math.max(0, Number(jo.fgReady) || 0);
+        const unitLbl = getJoUnit(jo);
+        const isSetMode = getJoMode(jo) !== 'pcs';
         if (hasComps && compVal !== '' && compVal !== '__ALL__' && comp) {
           const targetComp = rawComp || comp;
           compNameLog = targetComp.name;
-          const cTarget = getJoMode(jo) === 'pcs' ? Math.max(0, Number(targetComp.qty) || 0) : qtyOrd;
+          const cTarget = !isSetMode ? Math.max(0, Number(targetComp.qty) || 0) : qtyOrd;
           const cPass = Number(targetComp.fgEntered) || 0;
           const cRej = Number(targetComp.qcReject) || 0;
           const cSisa = Math.max(0, cTarget - cPass - cRej);
           if (fromRej > cRej) return setFgError(`Masuk dari reject untuk ${targetComp.name} (${fromRej}) melebihi data barang reject aktif (${cRej} pcs).`);
           if (uAdd + rejAdd > cSisa) return setFgError(`${targetComp.name}: Total Lolos + Permak (${cPass + uAdd + cRej + rejAdd} pcs) melebihi Qty Order (${cTarget} pcs). Sisa kuota: ${cSisa} pcs.`);
+          const simKey = String(targetComp.name || '').trim().toLowerCase();
+          const simPass = getJoFulfilledQcPass(jo, { [simKey]: cPass + uAdd + fromRej });
+          if (curReady + rAdd > simPass) {
+            const sisaReady = Math.max(0, simPass - curReady);
+            return setFgError(isSetMode
+              ? `Siap Kirim (${curReady + rAdd} ${unitLbl}) tidak boleh melebihi jumlah set lengkap yang Lolos QC (${simPass} ${unitLbl}). Sisa kuota Siap Kirim: ${sisaReady} ${unitLbl}.`
+              : `Siap Kirim (${curReady + rAdd} ${unitLbl}) tidak boleh melebihi Total Lolos QC (${simPass} ${unitLbl}). Sisa kuota Siap Kirim: ${sisaReady} ${unitLbl}.`);
+          }
           targetComp.fgEntered = cPass + uAdd + fromRej;
           targetComp.qcReject = Math.max(0, cRej + rejAdd - fromRej);
           if (fromRej > 0) targetComp.qcPassFromReject = (Number(targetComp.qcPassFromReject) || 0) + fromRej;
-          jo.fgReady = (Number(jo.fgReady) || 0) + rAdd;
+          jo.fgReady = curReady + rAdd;
           syncJoFromComponents(jo);
         } else if (hasComps && compVal === '__ALL__') {
           compNameLog = 'Semua Komponen';
+          const overrides = {};
           for (const c of jo.components) {
             const cSisa = Math.max(0, qtyOrd - (Number(c.fgEntered) || 0) - (Number(c.qcReject) || 0));
             if (uAdd > cSisa) return setFgError(`Komponen ${c.name} sisa kuota +Lolos QC hanya ${cSisa} pcs.`);
             if (fromRej > (Number(c.qcReject) || 0)) return setFgError(`Data barang reject aktif ${c.name} hanya ${Number(c.qcReject) || 0} pcs.`);
+            const ck = String(c.name || '').trim().toLowerCase();
+            overrides[ck] = (Number(c.fgEntered) || 0) + uAdd + fromRej;
+          }
+          const simPassAll = getJoFulfilledQcPass(jo, overrides);
+          if (curReady + rAdd > simPassAll) {
+            const sisaReady = Math.max(0, simPassAll - curReady);
+            return setFgError(`Siap Kirim (${curReady + rAdd} ${unitLbl}) tidak boleh melebihi jumlah set lengkap yang Lolos QC (${simPassAll} ${unitLbl}). Sisa kuota Siap Kirim: ${sisaReady} ${unitLbl}.`);
           }
           jo.components.forEach(c => {
             c.fgEntered = (Number(c.fgEntered) || 0) + uAdd + fromRej;
             c.qcReject = Math.max(0, (Number(c.qcReject) || 0) + rejAdd - fromRej);
             if (fromRej > 0) c.qcPassFromReject = (Number(c.qcPassFromReject) || 0) + fromRej;
           });
-          jo.fgReady = (Number(jo.fgReady) || 0) + rAdd;
+          jo.fgReady = curReady + rAdd;
           syncJoFromComponents(jo);
         } else {
           const curPass = Number(jo.qcPass) || 0;
@@ -3813,10 +3855,15 @@
           const sisaBelumMasuk = Math.max(0, qtyOrd - curPass - curRej);
           if (uAdd > sisaBelumMasuk) return setFgError(`Input +Lolos QC (${uAdd} pcs) melebihi sisa kuota (${sisaBelumMasuk} pcs).`);
           if (fromRej > curRej) return setFgError(`Barang masuk dari reject (${fromRej} pcs) melebihi data barang reject aktif (${curRej} pcs).`);
-          if (curPass + uAdd + fromRej > qtyOrd) return setFgError(`Total Lolos QC melebihi Qty Order (${qtyOrd} pcs).`);
-          jo.fgUnfinished = (Number(jo.fgUnfinished) || 0) + uAdd + fromRej;
-          jo.fgReady = (Number(jo.fgReady) || 0) + rAdd;
-          jo.qcPass = curPass + uAdd + fromRej;
+          const nextPass = curPass + uAdd + fromRej;
+          if (nextPass > qtyOrd) return setFgError(`Total Lolos QC melebihi Qty Order (${qtyOrd} pcs).`);
+          if (curReady + rAdd > nextPass) {
+            const sisaReady = Math.max(0, nextPass - curReady);
+            return setFgError(`Siap Kirim (${curReady + rAdd} ${unitLbl}) tidak boleh melebihi Total Lolos QC (${nextPass} ${unitLbl}). Sisa kuota Siap Kirim: ${sisaReady} ${unitLbl}.`);
+          }
+          jo.fgReady = curReady + rAdd;
+          jo.qcPass = nextPass;
+          jo.fgUnfinished = Math.max(0, nextPass - jo.fgReady);
           if (fromRej > 0) jo.qcPassFromReject = (Number(jo.qcPassFromReject) || 0) + fromRej;
           jo.qcReject = Math.max(0, curRej + rejAdd - fromRej);
         }
@@ -3927,26 +3974,45 @@
         if (jo) {
           const nextPass = curPass + deltaU;
           const nextRej = Math.max(0, curRej + deltaRej);
+          const nextReady = Math.max(0, (Number(jo.fgReady) || 0) + deltaR + (newMvU - oldMvU));
+          const unitLbl = getJoUnit(jo);
           if (qtyOrd > 0 && nextPass + nextRej > qtyOrd) {
             return setErr(`Total Lolos QC (${nextPass}) + Reject/Permak (${nextRej}) melebihi Qty Order (${qtyOrd} pcs).`);
           }
           // Sinkronkan juga ke objek asli jo.components agar tidak tertimpa saat syncJoFromComponents()
           if (rawComp) {
+            const simKey = String(rawComp.name || '').trim().toLowerCase();
+            const simGlobalPass = getJoFulfilledQcPass(jo, { [simKey]: Math.max(0, (Number(rawComp.fgEntered) || 0) + deltaU) });
+            if (nextReady > simGlobalPass) {
+              return setErr(`Siap Kirim (${nextReady} ${unitLbl}) tidak boleh melebihi Total Lolos QC terpenuhi (${simGlobalPass} ${unitLbl}).`);
+            }
             rawComp.fgEntered = Math.max(0, (Number(rawComp.fgEntered) || 0) + deltaU);
             rawComp.qcReject = Math.max(0, (Number(rawComp.qcReject) || 0) + deltaRej);
-            jo.fgReady = Math.max(0, (Number(jo.fgReady) || 0) + deltaR + (newMvU - oldMvU));
+            jo.fgReady = nextReady;
             syncJoFromComponents(jo);
           } else if (compName === 'Semua Komponen' && Array.isArray(jo.components) && jo.components.length > 0) {
+            const overrides = {};
+            jo.components.forEach(c => {
+              overrides[String(c.name || '').trim().toLowerCase()] = Math.max(0, (Number(c.fgEntered) || 0) + deltaU);
+            });
+            const simGlobalPass = getJoFulfilledQcPass(jo, overrides);
+            if (nextReady > simGlobalPass) {
+              return setErr(`Siap Kirim (${nextReady} ${unitLbl}) tidak boleh melebihi Total Lolos QC terpenuhi (${simGlobalPass} ${unitLbl}).`);
+            }
             jo.components.forEach(c => {
               c.fgEntered = Math.max(0, (Number(c.fgEntered) || 0) + deltaU);
               c.qcReject = Math.max(0, (Number(c.qcReject) || 0) + deltaRej);
             });
-            jo.fgReady = Math.max(0, (Number(jo.fgReady) || 0) + deltaR + (newMvU - oldMvU));
+            jo.fgReady = nextReady;
             syncJoFromComponents(jo);
           } else {
-            jo.fgUnfinished = Math.max(0, (Number(jo.fgUnfinished) || 0) + deltaU - (newMvU - oldMvU));
-            jo.fgReady = Math.max(0, (Number(jo.fgReady) || 0) + deltaR + (newMvU - oldMvU));
-            jo.qcPass = Math.max(0, nextPass);
+            const finalPass = Math.max(0, nextPass);
+            if (nextReady > finalPass) {
+              return setErr(`Siap Kirim (${nextReady} ${unitLbl}) tidak boleh melebihi Total Lolos QC (${finalPass} ${unitLbl}).`);
+            }
+            jo.fgReady = nextReady;
+            jo.qcPass = finalPass;
+            jo.fgUnfinished = Math.max(0, finalPass - nextReady);
             jo.qcReject = Math.max(0, nextRej);
           }
         }
@@ -4123,6 +4189,10 @@
           showToast(`Total Lolos QC + Reject (${newPass + newRej} pcs) tidak boleh melebihi Qty Order (${newQty} pcs).`);
           return;
         }
+        if (newReady > newPass) {
+          showToast(`Siap Kirim (${newReady} ${getJoUnit(jo)}) tidak boleh melebihi Total Lolos QC (${newPass} ${getJoUnit(jo)}).`);
+          return;
+        }
         jo.qty = newQty;
         jo.qcPass = newPass;
         jo.qcPassFromReject = newFromRej;
@@ -4160,8 +4230,8 @@
           </div>
           <div>
             <label class="block text-xs font-medium text-emerald-700 mb-1">Siap Kirim Terbaru (Pcs)</label>
-            <input name="fgReady" type="number" min="0" required value="${curReady}" class="w-full px-3 py-2 border border-emerald-300 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600" />
-            <p class="text-[11px] text-slate-400 mt-1">Langsung memperbarui angka Siap Kirim di kartu KPI dan kolom per JO tanpa mengubah Total Lolos QC.</p>
+            <input name="fgReady" type="number" min="0" max="${curPass}" required value="${Math.min(curReady, curPass)}" class="w-full px-3 py-2 border border-emerald-300 rounded-lg text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            <p class="text-[11px] text-slate-400 mt-1">Maksimal mengikuti Total Lolos QC terpenuhi: <strong class="text-emerald-700">${curPass.toLocaleString('id-ID')} ${getJoUnit(jo)}</strong>${getJoMode(jo) !== 'pcs' ? ' (khusus order Set dihitung dari komponen yang sudah lengkap per set)' : ''}.</p>
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Tanggal Siap Kirim (Otomatis jadi Aktual Delivery di Database JO)</label>
@@ -4181,10 +4251,18 @@
       document.getElementById('formFgReadyQuick').addEventListener('submit', e => {
         e.preventDefault();
         const fd = new FormData(e.target);
-        const newReady = Number(fd.get('fgReady')) || 0;
+        const newReady = Math.max(0, Number(fd.get('fgReady')) || 0);
+        const maxReady = Array.isArray(jo.components) && jo.components.length > 0 ? getJoFulfilledQcPass(jo) : (Number(jo.qcPass) || 0);
+        if (newReady > maxReady) {
+          const unitLbl = getJoUnit(jo);
+          return showToast(getJoMode(jo) !== 'pcs'
+            ? `Siap Kirim (${newReady} ${unitLbl}) tidak boleh melebihi jumlah set lengkap yang Lolos QC (${maxReady} ${unitLbl}).`
+            : `Siap Kirim (${newReady} ${unitLbl}) tidak boleh melebihi Total Lolos QC (${maxReady} ${unitLbl}).`);
+        }
         const readyDate = String(fd.get('readyDate') || '').trim() || new Date().toISOString().slice(0, 10);
         const note = (fd.get('note') || '').trim();
         jo.fgReady = newReady;
+        jo.fgUnfinished = Math.max(0, maxReady - newReady);
         if (newReady > 0) {
           const dlDeliv = jo.deadlineDelivery || jo.deadline || '';
           jo.actualDelivery = readyDate;
