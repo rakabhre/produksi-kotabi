@@ -119,6 +119,22 @@
     #kickedOverlay.hidden {
       display: none !important;
     }
+    html.modal-open,
+    body.modal-open {
+      overflow: hidden !important;
+      overscroll-behavior: none !important;
+    }
+    #modalBackdrop {
+      overscroll-behavior: contain;
+      touch-action: none;
+    }
+    #modalBody {
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+    }
+    #roleGateModal {
+      overscroll-behavior: contain;
+    }
   </style>
 </head>
 <body class="kotabi-bg text-slate-800 min-h-[100dvh] flex flex-col">
@@ -1398,7 +1414,7 @@
   </div>
 
   <!-- Modal -->
-  <div id="modalBackdrop" class="fixed inset-0 z-40 bg-slate-900/50 hidden items-center justify-center p-3 sm:p-4 overflow-hidden">
+  <div id="modalBackdrop" class="fixed inset-0 z-[120] bg-slate-900/50 hidden items-center justify-center p-3 sm:p-4 overflow-hidden overscroll-contain">
     <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full flex flex-col max-h-[90vh] max-h-[90dvh] overflow-hidden">
       <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3.5 sm:px-6 shrink-0 bg-white">
         <h3 id="modalTitle" class="text-base font-bold text-slate-900 pr-2">Modal</h3>
@@ -1411,7 +1427,7 @@
   </div>
 
   <!-- Startup Role Gate Pop-Up -->
-  <div id="roleGateModal" class="fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-hidden">
+  <div id="roleGateModal" class="fixed inset-0 z-[130] bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-hidden overscroll-contain">
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[92vh] max-h-[92dvh] overflow-y-auto overscroll-contain p-6 sm:p-7 space-y-5 border border-blue-200" style="-webkit-overflow-scrolling: touch;">
       <div class="flex items-center gap-3 -mx-6 -mt-6 sm:-mx-7 sm:-mt-7 mb-2 px-6 py-5 sm:px-7 rounded-t-2xl kotabi-header">
         <div class="w-11 h-11 rounded-xl bg-amber-400 text-blue-950 flex items-center justify-center shrink-0 shadow-md">
@@ -2169,6 +2185,57 @@
       });
     }
 
+    let _modalSavedScrollY = 0;
+    function lockPageScroll() {
+      if (document.body.classList.contains('modal-open')) return;
+      _modalSavedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+      document.documentElement.classList.add('modal-open');
+      document.body.classList.add('modal-open', 'overflow-hidden');
+      document.body.style.position = 'fixed';
+      document.body.style.top = `-${_modalSavedScrollY}px`;
+      document.body.style.left = '0';
+      document.body.style.right = '0';
+      document.body.style.width = '100%';
+    }
+    function unlockPageScroll() {
+      if (!document.body.classList.contains('modal-open')) return;
+      document.documentElement.classList.remove('modal-open');
+      document.body.classList.remove('modal-open', 'overflow-hidden');
+      document.body.style.position = '';
+      document.body.style.top = '';
+      document.body.style.left = '';
+      document.body.style.right = '';
+      document.body.style.width = '';
+      window.scrollTo(0, _modalSavedScrollY);
+    }
+
+    // Cegah scroll chaining di desktop & mobile ketika area luar #modalBody digeser
+    (() => {
+      const mbd = document.getElementById('modalBackdrop');
+      if (!mbd) return;
+      mbd.addEventListener('wheel', e => {
+        const body = document.getElementById('modalBody');
+        if (!body || !body.contains(e.target)) {
+          e.preventDefault();
+          return;
+        }
+        const scrollable = body.scrollHeight > body.clientHeight;
+        if (!scrollable) {
+          e.preventDefault();
+          return;
+        }
+        const atTop = body.scrollTop <= 0 && e.deltaY < 0;
+        const atBottom = body.scrollTop + body.clientHeight >= body.scrollHeight - 1 && e.deltaY > 0;
+        if (atTop || atBottom) e.preventDefault();
+      }, { passive: false });
+      mbd.addEventListener('touchmove', e => {
+        const body = document.getElementById('modalBody');
+        if (!body || !body.contains(e.target) || body.scrollHeight <= body.clientHeight) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+    })();
+
     function openModal(title, html) {
       document.getElementById('modalTitle').textContent = title;
       const mb = document.getElementById('modalBody');
@@ -2176,7 +2243,8 @@
       mb.scrollTop = 0;
       const b = document.getElementById('modalBackdrop');
       b.classList.remove('hidden'); b.classList.add('flex');
-      document.body.classList.add('overflow-hidden');
+      if (typeof closeSidebarDrawer === 'function') closeSidebarDrawer();
+      lockPageScroll();
       enhanceDateInputs(mb);
       enhanceJoSelects(mb);
       lucide.createIcons();
@@ -2186,7 +2254,7 @@
       closeMiniCalendar();
       const b = document.getElementById('modalBackdrop');
       b.classList.add('hidden'); b.classList.remove('flex');
-      document.body.classList.remove('overflow-hidden');
+      unlockPageScroll();
     }
 
     function matchPeriodFilterValue(monthIdx, filterVal) {
