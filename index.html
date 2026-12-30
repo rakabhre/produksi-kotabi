@@ -706,6 +706,7 @@
                 <th class="py-3 px-4">Status</th>
                 <th class="py-3 px-4">Terbeli</th>
                 <th class="py-3 px-4">Validasi</th>
+                <th class="py-3 px-4">Foto Nota</th>
                 <th class="py-3 px-4">Catatan</th>
                 <th class="py-3 px-4 text-right">Aksi</th>
               </tr>
@@ -1517,6 +1518,7 @@
     const STORAGE_KEY = 'garmenflow_2027_clean_v1';
     const CLOUD_CFG_KEY = 'garmenflow_cloud_cfg_v1';
     const DEFAULT_CLOUD_URL = 'https://kotabi-api.rakabhre.workers.dev/';
+    const GDRIVE_NOTA_API_URL = 'https://script.google.com/macros/s/AKfycbxF6yKFu6Pf0cij40fI2fx_JwnHP0lTy5RIpmeV0aWLldi58fVQHdxLgT4l1XAqHmFUwA/exec';
 
     const DEFAULT_DATA = {
       jobOrders: [],
@@ -2229,6 +2231,19 @@
           e.preventDefault();
           return;
         }
+        let el = e.target;
+        while (el && el !== body) {
+          if (el.scrollHeight > el.clientHeight + 1) {
+            const ovY = getComputedStyle(el).overflowY;
+            if (ovY === 'auto' || ovY === 'scroll') {
+              const innerTop = el.scrollTop <= 0 && e.deltaY < 0;
+              const innerBot = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && e.deltaY > 0;
+              if (!innerTop && !innerBot) return;
+              break;
+            }
+          }
+          el = el.parentElement;
+        }
         const atTop = body.scrollTop <= 0 && e.deltaY < 0;
         const atBottom = body.scrollTop + body.clientHeight >= body.scrollHeight - 1 && e.deltaY > 0;
         if (atTop || atBottom) e.preventDefault();
@@ -2554,6 +2569,7 @@
     // ============== HELPER PRODUK / KOMPONEN SET & DETAIL JO ==============
     function getJoRawMode(jo) {
       const m = jo && jo.orderMode;
+      if (m === 'mixed') return 'mixed';
       if (m === 'aksesories') return 'aksesories';
       if (m === 'pcs') return 'pcs';
       return 'set';
@@ -2623,18 +2639,80 @@
     }
 
     function getJoMode(jo) {
-      return getJoRawMode(jo) === 'set' ? 'set' : 'pcs';
+      const r = getJoRawMode(jo);
+      if (r === 'mixed') return 'mixed';
+      return r === 'set' ? 'set' : 'pcs';
     }
 
     function getJoModeLabel(jo) {
       const m = getJoRawMode(jo);
+      if (m === 'mixed') return 'Campuran (Set + Satuan)';
       if (m === 'aksesories') return 'Aksesories';
       if (m === 'pcs') return 'Tidak Set / Satuan';
       return 'Set';
     }
 
     function getJoUnit(jo) {
-      return getJoMode(jo) === 'pcs' ? 'pcs' : 'set';
+      const m = getJoRawMode(jo);
+      if (m === 'mixed') return 'unit';
+      return m === 'set' ? 'set' : 'pcs';
+    }
+
+    function getJoMixedBreakdown(comps) {
+      const setGroups = new Map();
+      let pcsQty = 0, pcsPass = 0, pcsPassInit = 0, pcsRej = 0, pcsFromRej = 0;
+      (comps || []).forEach(c => {
+        const iMode = (c.itemMode === 'set' || c.itemMode === 'aksesories') ? c.itemMode : 'pcs';
+        const q = Math.max(0, Number(c.qty) || 0);
+        const fg = Math.max(0, Number(c.fgEntered) || 0);
+        const rej = Math.max(0, Number(c.qcReject) || 0);
+        const fr = Math.max(0, Number(c.qcPassFromReject) || 0);
+        if (iMode === 'set') {
+          const gName = String(c.itemGroup || 'Set 1').trim() || 'Set 1';
+          const gKey = gName.toLowerCase();
+          if (!setGroups.has(gKey)) setGroups.set(gKey, { name: gName, items: [] });
+          setGroups.get(gKey).items.push({ qty: q, fg, rej, fr, init: Math.max(0, fg - fr) });
+        } else {
+          pcsQty += q;
+          pcsPass += Math.min(q, fg);
+          pcsPassInit += Math.max(0, Math.min(q, fg) - fr);
+          pcsRej += Math.min(Math.max(0, q - Math.min(q, fg)), rej);
+          pcsFromRej += fr;
+        }
+      });
+      let setQty = 0, setPass = 0, setPassInit = 0, setRej = 0;
+      setGroups.forEach(grp => {
+        if (!grp.items.length) return;
+        const gQty = Math.max(...grp.items.map(x => x.qty));
+        const gPass = Math.min(gQty, Math.min(...grp.items.map(x => x.fg)));
+        const gPassInit = Math.min(gQty, Math.min(...grp.items.map(x => x.init)));
+        const gRej = Math.min(Math.max(0, gQty - gPass), Math.max(...grp.items.map(x => x.rej)));
+        setQty += gQty;
+        setPass += gPass;
+        setPassInit += gPassInit;
+        setRej += gRej;
+      });
+      return {
+        setGroupCount: setGroups.size,
+        setQty, pcsQty,
+        totalQty: setQty + pcsQty,
+        totalPass: setPass + pcsPass,
+        totalPassInit: setPassInit + pcsPassInit,
+        totalRej: setRej + pcsRej,
+        totalFromRej: Math.max(0, (setPass + pcsPass) - (setPassInit + pcsPassInit))
+      };
+    }
+
+    function getJoQtySummaryText(jo) {
+      if (!jo) return '0';
+      if (getJoRawMode(jo) === 'mixed') {
+        const b = getJoMixedBreakdown(getJoComponents(jo));
+        const parts = [];
+        if (b.setQty > 0) parts.push(`${b.setQty.toLocaleString('id-ID')} set`);
+        if (b.pcsQty > 0) parts.push(`${b.pcsQty.toLocaleString('id-ID')} pcs`);
+        return parts.length ? parts.join(' + ') : `${(Number(jo.qty) || 0).toLocaleString('id-ID')} unit`;
+      }
+      return `${(Number(jo.qty) || 0).toLocaleString('id-ID')} ${getJoUnit(jo)}`;
     }
 
     function formatJoCompDisplay(c) {
@@ -2645,24 +2723,33 @@
     function getJoComponents(jo) {
       if (!jo || !Array.isArray(jo.components)) return [];
       const fallbackQty = Number(jo.qty) || 0;
-      const isPcs = getJoMode(jo) === 'pcs';
+      const rawMode = getJoRawMode(jo);
+      const isMixed = rawMode === 'mixed';
+      const isPcs = rawMode !== 'set' && !isMixed;
       const byName = new Map();
       jo.components.forEach(c => {
         if (!c || !String(c.name || '').trim()) return;
         const name = String(c.name).trim();
         const key = name.toLowerCase();
-        // Kompatibilitas data lama: jika c.qty kosong tetapi ada c.sizes lama, jumlahkan qty-nya saja
         const legacySizeSum = Array.isArray(c.sizes)
           ? c.sizes.reduce((s, x) => s + Math.max(0, Number(x && x.qty) || 0), 0)
           : 0;
         const cQty = Math.max(0, Number(c.qty) || 0) || legacySizeSum;
+        const cMode = isMixed
+          ? ((c.itemMode === 'set' || c.itemMode === 'aksesories') ? c.itemMode : 'pcs')
+          : rawMode;
+        const cGroup = cMode === 'set' && isMixed
+          ? (String(c.itemGroup || 'Set 1').trim() || 'Set 1')
+          : '';
         if (!byName.has(key)) {
           byName.set(key, {
             name,
             qtyRaw: cQty,
             fgEntered: Math.max(0, Number(c.fgEntered) || 0),
             qcReject: Math.max(0, Number(c.qcReject) || 0),
-            qcPassFromReject: Math.max(0, Number(c.qcPassFromReject) || 0)
+            qcPassFromReject: Math.max(0, Number(c.qcPassFromReject) || 0),
+            itemMode: cMode,
+            itemGroup: cGroup
           });
         } else {
           const prev = byName.get(key);
@@ -2674,10 +2761,12 @@
       });
       return Array.from(byName.values()).map(item => ({
         name: item.name,
-        qty: isPcs ? item.qtyRaw : (item.qtyRaw > 0 ? item.qtyRaw : fallbackQty),
+        qty: (isMixed || isPcs) ? item.qtyRaw : (item.qtyRaw > 0 ? item.qtyRaw : fallbackQty),
         fgEntered: item.fgEntered,
         qcReject: item.qcReject,
-        qcPassFromReject: item.qcPassFromReject
+        qcPassFromReject: item.qcPassFromReject,
+        itemMode: item.itemMode,
+        itemGroup: item.itemGroup
       }));
     }
 
@@ -2685,6 +2774,16 @@
       if (!jo || !Array.isArray(jo.components) || jo.components.length === 0) return;
       const comps = getJoComponents(jo);
       if (comps.length === 0) return;
+      if (getJoRawMode(jo) === 'mixed') {
+        const b = getJoMixedBreakdown(comps);
+        jo.qty = b.totalQty;
+        jo.qcPass = Math.min(b.totalQty, b.totalPass);
+        jo.qcReject = Math.min(Math.max(0, b.totalQty - jo.qcPass), b.totalRej);
+        jo.qcPassFromReject = Math.min(jo.qcPass, b.totalFromRej);
+        jo.fgReady = Math.min(Math.max(0, Number(jo.fgReady) || 0), jo.qcPass);
+        jo.fgUnfinished = Math.max(0, jo.qcPass - jo.fgReady);
+        return;
+      }
       if (getJoMode(jo) === 'pcs') {
         const totalQty = comps.reduce((s, c) => s + Math.max(0, Number(c.qty) || 0), 0);
         const totalPass = comps.reduce((s, c) => s + Math.max(0, Number(c.fgEntered) || 0), 0);
@@ -2720,6 +2819,11 @@
         }
         return Math.max(0, Number(c.fgEntered) || 0);
       };
+      if (getJoRawMode(jo) === 'mixed') {
+        const overridden = comps.map(c => ({ ...c, fgEntered: getVal(c) }));
+        const b = getJoMixedBreakdown(overridden);
+        return Math.min(b.totalQty, b.totalPass);
+      }
       if (getJoMode(jo) === 'pcs') {
         const totalQty = comps.reduce((s, c) => s + Math.max(0, Number(c.qty) || 0), 0);
         const totalPass = comps.reduce((s, c) => s + getVal(c), 0);
@@ -2789,17 +2893,26 @@
 
     function renderJoComponentsHtml(jo) {
       const qtyOrd = Number(jo.qty) || 0;
-      const isPcs = getJoMode(jo) === 'pcs';
-      const unitLabel = isPcs ? 'Pcs' : 'Set';
+      const rawMode = getJoRawMode(jo);
+      const isMixed = rawMode === 'mixed';
+      const isPcs = rawMode !== 'set' && !isMixed;
+      const unitLabel = isMixed ? 'Unit' : (isPcs ? 'Pcs' : 'Set');
       const comps = getJoComponents(jo);
       const rows = comps.length > 0
         ? comps.map((c, idx) => {
-            const target = isPcs ? (Number(c.qty) || 0) : qtyOrd;
+            const target = (isMixed || isPcs) ? (Number(c.qty) || 0) : qtyOrd;
             const sisa = Math.max(0, target - c.fgEntered - c.qcReject);
+            const itemBadge = isMixed
+              ? (c.itemMode === 'set'
+                  ? ` <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-[9px] font-bold">${escJoAttr(c.itemGroup || 'Set 1')}</span>`
+                  : c.itemMode === 'aksesories'
+                    ? ` <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-bold">Aksesories</span>`
+                    : ` <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[9px] font-bold">Satuan</span>`)
+              : '';
             return `
               <tr class="border-t border-slate-100">
                 <td class="py-1.5 px-2 text-slate-500">${idx + 1}</td>
-                <td class="py-1.5 px-2 font-semibold text-slate-900">${escJoAttr(c.name)}</td>
+                <td class="py-1.5 px-2 font-semibold text-slate-900">${escJoAttr(c.name)}${itemBadge}</td>
                 <td class="py-1.5 px-2 text-right font-medium text-slate-700">${target.toLocaleString('id-ID')}</td>
                 <td class="py-1.5 px-2 text-right font-bold text-emerald-700">${c.fgEntered.toLocaleString('id-ID')}</td>
                 <td class="py-1.5 px-2 text-right font-bold ${c.qcReject > 0 ? 'text-rose-600' : 'text-slate-400'}">${c.qcReject.toLocaleString('id-ID')}</td>
@@ -2826,7 +2939,7 @@
         <div class="rounded-xl border border-blue-200 overflow-hidden bg-white">
           <div class="px-3 py-2 bg-blue-50 border-b border-blue-200 flex items-center justify-between">
             <p class="font-bold text-blue-950 text-xs">Rincian Produk — Mode ${getJoModeLabel(jo)} (${comps.length > 0 ? comps.length + ' Produk' : '1 Produk'})</p>
-            <span class="text-[10px] font-semibold text-blue-800">Qty Global: ${qtyOrd.toLocaleString('id-ID')} ${unitLabel}</span>
+            <span class="text-[10px] font-semibold text-blue-800">Qty Global: ${getJoQtySummaryText(jo)}</span>
           </div>
           <div class="overflow-x-auto">
             <table class="w-full text-[11px] text-left">
@@ -3176,6 +3289,7 @@
                 <option value="set" ${!jo || getJoRawMode(jo) === 'set' ? 'selected' : ''}>Set (Qty Global per Set)</option>
                 <option value="pcs" ${jo && getJoRawMode(jo) === 'pcs' ? 'selected' : ''}>Tidak Set / Satuan (Total per Produk)</option>
                 <option value="aksesories" ${jo && getJoRawMode(jo) === 'aksesories' ? 'selected' : ''}>Aksesories (Total per Item)</option>
+                <option value="mixed" ${jo && getJoRawMode(jo) === 'mixed' ? 'selected' : ''}>Campuran (Set + Satuan / Aksesories)</option>
               </select>
             </div>
             <div>
@@ -3209,22 +3323,39 @@
               </div>
               <button type="button" id="btnAddJoComp" class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg shadow-sm">+ Tambah Produk</button>
             </div>
-            <div id="joCompList" class="space-y-2.5">
+            <div id="joCompList" class="space-y-2.5 max-h-[260px] sm:max-h-[300px] overflow-y-auto overscroll-contain pr-1" style="-webkit-overflow-scrolling: touch; touch-action: pan-y;">
               ${(() => {
                 const exComps = jo ? getJoComponents(jo) : [];
-                const initial = exComps.length > 0 ? exComps : [{ name: '', qty: '' }];
+                const initial = exComps.length > 0 ? exComps : [{ name: '', qty: '', itemMode: 'pcs', itemGroup: '' }];
                 return initial.map((c, idx) => `
-                  <div class="jo-comp-row flex items-center gap-1.5 rounded-xl bg-white border border-blue-200 p-2">
-                    <span class="jo-comp-num w-5 text-[11px] font-bold text-blue-800 text-center shrink-0">${idx + 1}.</span>
-                    <input type="text" value="${String(c.name || '').replace(/"/g, '&quot;')}" placeholder="Nama produk (mis. Topi / Jubah / Kemeja)" class="jo-comp-name flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 focus:bg-white border border-blue-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600" />
-                    <div class="jo-comp-qty-wrap flex items-center gap-1 shrink-0">
-                      <span class="text-[10px] font-semibold text-slate-400">Qty</span>
-                      <input type="number" min="0" value="${c.qty !== undefined && c.qty !== null && c.qty !== 0 && c.qty !== '' ? c.qty : ''}" placeholder="0" class="jo-comp-qty w-24 px-2 py-1.5 bg-white border border-blue-300 rounded-lg text-xs text-right font-bold focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                  <div class="jo-comp-row rounded-xl bg-white border border-blue-200 p-2 space-y-1.5">
+                    <div class="flex items-center gap-1.5">
+                      <span class="jo-comp-num w-5 text-[11px] font-bold text-blue-800 text-center shrink-0">${idx + 1}.</span>
+                      <input type="text" value="${String(c.name || '').replace(/"/g, '&quot;')}" placeholder="Nama produk (mis. Topi / Jubah / Kemeja)" class="jo-comp-name flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 focus:bg-white border border-blue-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                      <div class="jo-comp-qty-wrap flex items-center gap-1 shrink-0">
+                        <span class="text-[10px] font-semibold text-slate-400">Qty</span>
+                        <input type="number" min="0" value="${c.qty !== undefined && c.qty !== null && c.qty !== 0 && c.qty !== '' ? c.qty : ''}" placeholder="0" class="jo-comp-qty w-20 sm:w-24 px-2 py-1.5 bg-white border border-blue-300 rounded-lg text-xs text-right font-bold focus:outline-none focus:ring-2 focus:ring-blue-600" />
+                      </div>
+                      <button type="button" class="jo-comp-del p-1.5 rounded-lg text-rose-500 hover:bg-rose-100 shrink-0" title="Hapus produk">✕</button>
                     </div>
-                    <button type="button" class="jo-comp-del p-1.5 rounded-lg text-rose-500 hover:bg-rose-100 shrink-0" title="Hapus produk">✕</button>
+                    <div class="jo-comp-mix-wrap hidden flex flex-wrap items-center gap-2 pl-6 pt-1 border-t border-slate-100">
+                      <div class="flex items-center gap-1">
+                        <span class="text-[10px] font-semibold text-slate-500">Tipe</span>
+                        <select class="jo-comp-mode px-2 py-1 bg-blue-50 border border-blue-200 rounded-lg text-[11px] font-bold text-blue-950">
+                          <option value="set" ${c.itemMode === 'set' ? 'selected' : ''}>Set</option>
+                          <option value="pcs" ${!c.itemMode || c.itemMode === 'pcs' ? 'selected' : ''}>Satuan</option>
+                          <option value="aksesories" ${c.itemMode === 'aksesories' ? 'selected' : ''}>Aksesories</option>
+                        </select>
+                      </div>
+                      <div class="jo-comp-group-wrap ${c.itemMode === 'set' ? '' : 'hidden'} flex items-center gap-1 flex-1 min-w-[120px]">
+                        <span class="text-[10px] font-semibold text-slate-500">Grup Set</span>
+                        <input type="text" value="${escJoAttr(c.itemGroup || 'Set 1')}" placeholder="mis. Set 1 / Set Toga" class="jo-comp-group w-full px-2 py-1 bg-white border border-blue-200 rounded-lg text-[11px] font-semibold text-slate-800" />
+                      </div>
+                    </div>
                   </div>`).join('');
               })()}
             </div>
+            <div id="joMixedSummary" class="hidden p-2.5 rounded-lg bg-white border border-blue-200 text-[11px] text-blue-950 flex flex-wrap items-center justify-between gap-2"></div>
           </div>
           <div class="grid grid-cols-3 gap-3">
             <div><label class="block text-xs font-medium text-slate-600 mb-1">Tanggal Closing</label><input name="startDate" type="date" required value="${jo ? jo.startDate : defStart}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
@@ -3303,40 +3434,82 @@
         const compList = document.getElementById('joCompList');
         const addBtn = document.getElementById('btnAddJoComp');
 
+        const mixedSummaryEl = document.getElementById('joMixedSummary');
         function syncModeUi() {
           const rawMode = modeSel.value;
-          const isPcs = rawMode !== 'set';
-          qtyLabel.textContent = isPcs ? 'Total Qty Order (Pcs)' : 'Qty Order (Set)';
-          compTitle.textContent = rawMode === 'aksesories'
-            ? 'Rincian Aksesories per Item'
+          const isMixed = rawMode === 'mixed';
+          const isPcs = rawMode !== 'set' && !isMixed;
+          qtyLabel.textContent = isMixed
+            ? 'Total Qty Gabungan (Unit)'
             : isPcs
-              ? 'Rincian Produk Satuan'
-              : 'Rincian Produk dalam 1 Set';
-          compDesc.innerHTML = rawMode === 'aksesories'
-            ? 'Masukkan nama aksesories dan jumlah <strong>Qty (pcs)</strong> per item.'
-            : isPcs
-              ? 'Masukkan nama produk dan <strong>Qty (pcs)</strong>. Total Qty Order otomatis dijumlahkan.'
-              : 'Masukkan nama komponen produk dalam 1 set. Di dashboard tetap dihitung global per <strong>set</strong>.';
+              ? 'Total Qty Order (Pcs)'
+              : 'Qty Order (Set)';
+          compTitle.textContent = isMixed
+            ? 'Rincian Produk Campuran (Set + Satuan / Aksesories)'
+            : rawMode === 'aksesories'
+              ? 'Rincian Aksesories per Item'
+              : isPcs
+                ? 'Rincian Produk Satuan'
+                : 'Rincian Produk dalam 1 Set';
+          compDesc.innerHTML = isMixed
+            ? 'Atur tipe tiap produk (<strong>Set</strong>, <strong>Satuan</strong>, atau <strong>Aksesories</strong>). Produk bertipe <strong>Set</strong> dengan nama <strong>Grup Set</strong> sama dihitung sebagai 1 set.'
+            : rawMode === 'aksesories'
+              ? 'Masukkan nama aksesories dan jumlah <strong>Qty (pcs)</strong> per item.'
+              : isPcs
+                ? 'Masukkan nama produk dan <strong>Qty (pcs)</strong>. Total Qty Order otomatis dijumlahkan.'
+                : 'Masukkan nama komponen produk dalam 1 set. Di dashboard tetap dihitung global per <strong>set</strong>.';
           const rows = Array.from(compList.querySelectorAll('.jo-comp-row'));
           let sum = 0;
           let hasAny = false;
+          const mixItems = [];
           rows.forEach((row, idx) => {
             const num = row.querySelector('.jo-comp-num');
             if (num) num.textContent = `${idx + 1}.`;
             const qWrap = row.querySelector('.jo-comp-qty-wrap');
-            if (qWrap) qWrap.classList.toggle('hidden', !isPcs);
+            if (qWrap) qWrap.classList.toggle('hidden', rawMode === 'set');
+            const mWrap = row.querySelector('.jo-comp-mix-wrap');
+            if (mWrap) mWrap.classList.toggle('hidden', !isMixed);
+            const mSel = row.querySelector('.jo-comp-mode');
+            const gWrap = row.querySelector('.jo-comp-group-wrap');
+            const gInp = row.querySelector('.jo-comp-group');
+            const itemMode = mSel ? mSel.value : 'pcs';
+            if (gWrap) gWrap.classList.toggle('hidden', !isMixed || itemMode !== 'set');
             const nf = row.querySelector('.jo-comp-name');
             const qf = row.querySelector('.jo-comp-qty');
-            if (isPcs && nf && nf.value.trim()) {
+            if (nf && nf.value.trim()) {
               hasAny = true;
-              sum += Math.max(0, Number(qf ? qf.value : 0) || 0);
+              const qVal = Math.max(0, Number(qf ? qf.value : 0) || 0);
+              if (isPcs) sum += qVal;
+              if (isMixed) {
+                mixItems.push({
+                  itemMode,
+                  itemGroup: itemMode === 'set' ? ((gInp && gInp.value.trim()) || 'Set 1') : '',
+                  qty: qVal
+                });
+              }
             }
           });
+          if (mixedSummaryEl) {
+            if (isMixed) {
+              const b = getJoMixedBreakdown(mixItems);
+              mixedSummaryEl.classList.remove('hidden');
+              mixedSummaryEl.innerHTML = `
+                <span>Ringkasan: <strong class="text-blue-900">${b.setQty.toLocaleString('id-ID')} set</strong> (${b.setGroupCount} grup) + <strong class="text-slate-900">${b.pcsQty.toLocaleString('id-ID')} pcs</strong></span>
+                <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-900 font-bold">Total: ${b.totalQty.toLocaleString('id-ID')} unit</span>
+              `;
+              qtyInput.readOnly = hasAny;
+              qtyInput.classList.toggle('bg-slate-100', hasAny);
+              if (hasAny) qtyInput.value = String(b.totalQty);
+            } else {
+              mixedSummaryEl.classList.add('hidden');
+              mixedSummaryEl.innerHTML = '';
+            }
+          }
           if (isPcs) {
             qtyInput.readOnly = hasAny;
             qtyInput.classList.toggle('bg-slate-100', hasAny);
             if (hasAny) qtyInput.value = String(sum);
-          } else {
+          } else if (!isMixed) {
             qtyInput.readOnly = false;
             qtyInput.classList.remove('bg-slate-100');
           }
@@ -3344,15 +3517,31 @@
 
         function appendRow() {
           const row = document.createElement('div');
-          row.className = 'jo-comp-row flex items-center gap-1.5 rounded-xl bg-white border border-blue-200 p-2';
+          row.className = 'jo-comp-row rounded-xl bg-white border border-blue-200 p-2 space-y-1.5';
           row.innerHTML = `
-            <span class="jo-comp-num w-5 text-[11px] font-bold text-blue-800 text-center shrink-0"></span>
-            <input type="text" value="" placeholder="Nama produk (mis. Topi / Jubah / Kemeja)" class="jo-comp-name flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 focus:bg-white border border-blue-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600" />
-            <div class="jo-comp-qty-wrap flex items-center gap-1 shrink-0">
-              <span class="text-[10px] font-semibold text-slate-400">Qty</span>
-              <input type="number" min="0" value="" placeholder="0" class="jo-comp-qty w-24 px-2 py-1.5 bg-white border border-blue-300 rounded-lg text-xs text-right font-bold focus:outline-none focus:ring-2 focus:ring-blue-600" />
+            <div class="flex items-center gap-1.5">
+              <span class="jo-comp-num w-5 text-[11px] font-bold text-blue-800 text-center shrink-0"></span>
+              <input type="text" value="" placeholder="Nama produk (mis. Topi / Jubah / Kemeja)" class="jo-comp-name flex-1 min-w-0 px-2.5 py-1.5 bg-slate-50 focus:bg-white border border-blue-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              <div class="jo-comp-qty-wrap flex items-center gap-1 shrink-0">
+                <span class="text-[10px] font-semibold text-slate-400">Qty</span>
+                <input type="number" min="0" value="" placeholder="0" class="jo-comp-qty w-20 sm:w-24 px-2 py-1.5 bg-white border border-blue-300 rounded-lg text-xs text-right font-bold focus:outline-none focus:ring-2 focus:ring-blue-600" />
+              </div>
+              <button type="button" class="jo-comp-del p-1.5 rounded-lg text-rose-500 hover:bg-rose-100 shrink-0" title="Hapus produk">✕</button>
             </div>
-            <button type="button" class="jo-comp-del p-1.5 rounded-lg text-rose-500 hover:bg-rose-100 shrink-0" title="Hapus produk">✕</button>
+            <div class="jo-comp-mix-wrap hidden flex flex-wrap items-center gap-2 pl-6 pt-1 border-t border-slate-100">
+              <div class="flex items-center gap-1">
+                <span class="text-[10px] font-semibold text-slate-500">Tipe</span>
+                <select class="jo-comp-mode px-2 py-1 bg-blue-50 border border-blue-200 rounded-lg text-[11px] font-bold text-blue-950">
+                  <option value="set">Set</option>
+                  <option value="pcs" selected>Satuan</option>
+                  <option value="aksesories">Aksesories</option>
+                </select>
+              </div>
+              <div class="jo-comp-group-wrap hidden flex items-center gap-1 flex-1 min-w-[120px]">
+                <span class="text-[10px] font-semibold text-slate-500">Grup Set</span>
+                <input type="text" value="Set 1" placeholder="mis. Set 1 / Set Toga" class="jo-comp-group w-full px-2 py-1 bg-white border border-blue-200 rounded-lg text-[11px] font-semibold text-slate-800" />
+              </div>
+            </div>
           `;
           compList.appendChild(row);
           syncModeUi();
@@ -3361,6 +3550,7 @@
 
         addBtn.addEventListener('click', appendRow);
         compList.addEventListener('input', syncModeUi);
+        compList.addEventListener('change', syncModeUi);
         compList.addEventListener('click', e => {
           const del = e.target.closest('.jo-comp-del');
           if (!del) return;
@@ -3383,30 +3573,48 @@
         e.preventDefault();
         const fd = new FormData(e.target);
         const rawOrderMode = String(fd.get('orderMode') || 'set');
-        const orderMode = (rawOrderMode === 'pcs' || rawOrderMode === 'aksesories') ? rawOrderMode : 'set';
-        const isPerItemMode = orderMode !== 'set';
+        const orderMode = (rawOrderMode === 'mixed' || rawOrderMode === 'pcs' || rawOrderMode === 'aksesories') ? rawOrderMode : 'set';
+        const isMixedMode = orderMode === 'mixed';
+        const isPerItemMode = orderMode !== 'set' && !isMixedMode;
         let qtyVal = Number(fd.get('qty')) || 0;
         const prevComps = jo ? getJoComponents(jo) : [];
         const newComponents = [];
         document.querySelectorAll('#joCompList .jo-comp-row').forEach(row => {
           const nf = row.querySelector('.jo-comp-name');
           const qf = row.querySelector('.jo-comp-qty');
+          const mf = row.querySelector('.jo-comp-mode');
+          const gf = row.querySelector('.jo-comp-group');
           const cName = nf ? String(nf.value || '').trim() : '';
           if (!cName) return;
           const matched = prevComps.find(pc => pc.name.toLowerCase() === cName.toLowerCase());
-          const cQty = isPerItemMode ? Math.max(0, Number(qf ? qf.value : 0) || 0) : qtyVal;
-          newComponents.push({
+          const cMode = isMixedMode
+            ? ((mf && (mf.value === 'set' || mf.value === 'aksesories')) ? mf.value : 'pcs')
+            : orderMode;
+          const cGroup = (isMixedMode && cMode === 'set')
+            ? ((gf && gf.value.trim()) || 'Set 1')
+            : '';
+          const cQty = (isMixedMode || isPerItemMode) ? Math.max(0, Number(qf ? qf.value : 0) || 0) : qtyVal;
+          const compObj = {
             name: cName,
             qty: cQty,
             fgEntered: matched ? matched.fgEntered : 0,
             qcReject: matched ? matched.qcReject : 0,
             qcPassFromReject: matched ? matched.qcPassFromReject : 0
-          });
+          };
+          if (isMixedMode) {
+            compObj.itemMode = cMode;
+            if (cGroup) compObj.itemGroup = cGroup;
+          }
+          newComponents.push(compObj);
         });
         if (newComponents.length === 0) {
           return showToast('Isi minimal 1 nama produk pada kolom Rincian Produk');
         }
-        if (isPerItemMode && newComponents.length > 0) {
+        if (isMixedMode) {
+          const b = getJoMixedBreakdown(newComponents);
+          if (b.totalQty <= 0) return showToast('Isi Qty minimal pada salah satu produk Set atau Satuan');
+          qtyVal = b.totalQty;
+        } else if (isPerItemMode && newComponents.length > 0) {
           const sumPcs = newComponents.reduce((s, c) => s + (Number(c.qty) || 0), 0);
           if (sumPcs <= 0) return showToast('Isi Qty (Pcs) minimal pada salah satu produk');
           qtyVal = sumPcs;
@@ -5820,6 +6028,324 @@
       });
     }
 
+    function formatBytesCompact(bytes) {
+      const b = Math.max(0, Number(bytes) || 0);
+      if (b < 1024) return `${b} B`;
+      if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
+      return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    async function compressReceiptImageToHd(file) {
+      const loadImg = (f) => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal membaca file gambar'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Format gambar tidak didukung'));
+          img.onload = () => resolve(img);
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(f);
+      });
+      const img = await loadImg(file);
+      const srcW = img.naturalWidth || img.width || 1;
+      const srcH = img.naturalHeight || img.height || 1;
+
+      const encodeAt = (maxSide, quality, mime) => {
+        const scale = Math.min(1, maxSide / Math.max(srcW, srcH));
+        const w = Math.max(1, Math.round(srcW * scale));
+        const h = Math.max(1, Math.round(srcH * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, 0, 0, w, h);
+        const url = canvas.toDataURL(mime, quality);
+        const approxBytes = Math.round((url.length - url.indexOf(',') - 1) * 0.75);
+        return { dataUrl: url, width: w, height: h, bytes: approxBytes, mime: url.startsWith('data:image/webp') ? 'image/webp' : 'image/jpeg' };
+      };
+
+      // Cek apakah browser mendukung encode WebP (jauh lebih kecil pada kualitas HD yang sama)
+      const probe = encodeAt(32, 0.7, 'image/webp');
+      const targetMime = probe.mime === 'image/webp' ? 'image/webp' : 'image/jpeg';
+
+      // Target: resolusi HD (maks 1280px sisi terpanjang) dengan ukuran sekecil mungkin (~<=120KB)
+      let best = encodeAt(1280, 0.72, targetMime);
+      const steps = [0.64, 0.56, 0.48];
+      for (const q of steps) {
+        if (best.bytes <= 120 * 1024) break;
+        best = encodeAt(1280, q, targetMime);
+      }
+      if (best.bytes > 180 * 1024) {
+        best = encodeAt(1080, 0.58, targetMime);
+      }
+      if (best.bytes > 220 * 1024) {
+        best = encodeAt(960, 0.52, targetMime);
+      }
+      return best;
+    }
+
+    async function uploadNotaToGDrive(comp, meta = {}) {
+      if (!GDRIVE_NOTA_API_URL) return { ok: false, error: 'URL Drive belum diatur' };
+      const dataUrl = String((comp && comp.dataUrl) || '');
+      const commaIdx = dataUrl.indexOf(',');
+      const base64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+      if (!base64) return { ok: false, error: 'Data gambar kosong' };
+      const ext = (comp.mime || '').includes('webp') ? 'webp' : 'jpg';
+      const datePart = String(meta.date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+      const monthPart = datePart.slice(0, 7);
+      const safeLabel = String(meta.label || 'nota')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 36) || 'nota';
+      const fileName = `${datePart}_${safeLabel}_${meta.index || Date.now()}.${ext}`;
+      const res = await fetch(GDRIVE_NOTA_API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'upload',
+          base64,
+          mimeType: comp.mime || 'image/webp',
+          fileName,
+          month: monthPart
+        })
+      });
+      const json = await res.json();
+      if (!json || !json.ok) {
+        return { ok: false, error: (json && json.error) || 'Upload Drive gagal' };
+      }
+      return json;
+    }
+
+    async function deleteNotaFromGDrive(fileId) {
+      if (!GDRIVE_NOTA_API_URL || !fileId) return { ok: false };
+      try {
+        const res = await fetch(GDRIVE_NOTA_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'delete', fileId: String(fileId) })
+        });
+        return await res.json();
+      } catch (err) {
+        return { ok: false, error: String(err) };
+      }
+    }
+
+    function openShopNotaModal(shopId) {
+      const target = (data.shoppingRequests || []).find(s => String(s.id) === String(shopId));
+      if (!target) return showToast('Data pengajuan belanja tidak ditemukan.');
+      if (!Array.isArray(target.notaPhotos)) target.notaPhotos = [];
+      const canUpload = typeof canEditControl === 'function' ? canEditControl() : (currentRole !== 'Owner');
+      const canDelete = currentRole === 'Admin';
+      const summaryLabel = typeof getShopSummaryLabel === 'function' ? getShopSummaryLabel(target) : (target.itemName || 'Pengajuan Belanja');
+
+      openModal(`Foto Nota — ${summaryLabel}`, `
+        <div class="space-y-4">
+          <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="min-w-0">
+              <p class="font-bold text-blue-950 truncate">${escJoAttr(summaryLabel)}</p>
+              <p class="text-[11px] text-blue-800">Tanggal: <strong>${formatDateID(target.date)}</strong> • Pengaju: <strong>${escJoAttr(target.requester || '-')}</strong></p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-white border border-blue-200 text-blue-900 font-bold text-[10px]">${target.notaPhotos.length} Foto</span>
+          </div>
+
+          ${canUpload ? `
+            <div class="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 space-y-2.5">
+              <p class="text-xs font-bold text-slate-800">Tambah Foto Nota</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label class="cursor-pointer flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow-sm">
+                  <span>📷 Ambil dari Kamera HP</span>
+                  <input id="shopNotaCamInput" type="file" accept="image/*" capture="environment" class="hidden" />
+                </label>
+                <label class="cursor-pointer flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold transition shadow-sm">
+                  <span>🖼️ Upload dari Galeri / File</span>
+                  <input id="shopNotaGalleryInput" type="file" accept="image/*" multiple class="hidden" />
+                </label>
+              </div>
+              <p class="text-[10px] text-slate-500 text-center">Foto otomatis dikompres ke ukuran paling kecil namun tetap HD &amp; tajam untuk menghemat penyimpanan.</p>
+              <div id="shopNotaUploadStatus" class="hidden text-center text-xs font-semibold text-blue-700 py-1"></div>
+            </div>
+          ` : ''}
+
+          <div id="shopNotaList" class="space-y-3"></div>
+        </div>
+      `, { size: 'xl' });
+
+      const listEl = document.getElementById('shopNotaList');
+      const statusEl = document.getElementById('shopNotaUploadStatus');
+
+      function renderNotaPhotos() {
+        if (!listEl) return;
+        const photos = Array.isArray(target.notaPhotos) ? target.notaPhotos.filter(p => p && p.dataUrl) : [];
+        if (!photos.length) {
+          listEl.innerHTML = `<div class="p-8 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">Belum ada foto nota yang diunggah untuk pengajuan ini.</div>`;
+          return;
+        }
+        listEl.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">` + photos.map((p, i) => {
+          const ext = (p.mime || '').includes('webp') ? 'webp' : 'jpg';
+          const dlName = `nota-${String(target.id).replace(/[^a-zA-Z0-9_-]/g, '')}-${i + 1}.${ext}`;
+          const sizeInfo = p.origBytes && p.sizeBytes
+            ? `${formatBytesCompact(p.origBytes)} → ${formatBytesCompact(p.sizeBytes)}`
+            : (p.sizeBytes ? formatBytesCompact(p.sizeBytes) : '-');
+          return `
+            <div class="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm flex flex-col">
+              <div class="bg-slate-900/5 p-2 flex items-center justify-center min-h-[180px] max-h-[320px] overflow-hidden">
+                <img src="${p.dataUrl}" alt="Foto Nota ${i + 1}" class="max-w-full max-h-[300px] object-contain rounded" />
+              </div>
+              <div class="p-2.5 border-t border-slate-100 space-y-2 mt-auto">
+                <div class="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                  <span class="font-bold text-slate-700">Nota #${i + 1}${p.width && p.height ? ` • ${p.width}×${p.height}` : ''}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">${sizeInfo}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2 text-[10px]">
+                  <span class="text-slate-400 truncate">${p.uploadedBy ? `Oleh: ${escJoAttr(p.uploadedBy)}` : ''}${p.uploadedAt ? ` • ${formatDateTimeID(p.uploadedAt)}` : ''}</span>
+                  ${p.gdriveViewUrl
+                    ? `<span class="shrink-0 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">☁ Drive</span>`
+                    : `<span class="shrink-0 px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold">Belum Drive</span>`
+                  }
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <a href="${p.dataUrl}" download="${escJoAttr(dlName)}" class="flex-1 text-center px-2 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-[11px] font-bold transition">⬇ Download</a>
+                  ${p.gdriveViewUrl
+                    ? `<a href="${escJoAttr(p.gdriveViewUrl)}" target="_blank" rel="noopener" class="px-2 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold transition">☁ Drive</a>`
+                    : (canUpload ? `<button type="button" data-nota-sync="${escJoAttr(p.id)}" class="btn-nota-sync px-2 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-[11px] font-bold transition">☁ Backup</button>` : '')
+                  }
+                  ${canDelete ? `<button type="button" data-nota-del="${escJoAttr(p.id)}" class="btn-nota-del px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-bold transition">Hapus</button>` : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('') + `</div>`;
+
+        if (canUpload) {
+          listEl.querySelectorAll('.btn-nota-sync').forEach(btn => {
+            btn.addEventListener('click', async () => {
+              const pid = btn.dataset.notaSync;
+              const pObj = (target.notaPhotos || []).find(p => String(p.id) === String(pid));
+              if (!pObj) return;
+              btn.disabled = true;
+              btn.textContent = 'Mengirim...';
+              try {
+                const idx = (target.notaPhotos || []).indexOf(pObj) + 1;
+                const up = await uploadNotaToGDrive(pObj, { date: target.date, label: summaryLabel, index: idx });
+                if (up && up.ok && up.fileId) {
+                  pObj.gdriveFileId = up.fileId;
+                  pObj.gdriveViewUrl = up.viewUrl || `https://drive.google.com/file/d/${up.fileId}/view`;
+                  pObj.gdriveDownloadUrl = up.downloadUrl || `https://drive.google.com/uc?export=download&id=${up.fileId}`;
+                  saveData();
+                  renderProductionControl();
+                  renderNotaPhotos();
+                  showToast('Foto nota berhasil dibackup ke Google Drive.');
+                } else {
+                  btn.disabled = false;
+                  btn.textContent = '☁ Backup';
+                  showToast(`Backup Drive gagal: ${(up && up.error) || 'cek koneksi'}`);
+                }
+              } catch (err) {
+                btn.disabled = false;
+                btn.textContent = '☁ Backup';
+                showToast('Backup Drive gagal. Coba lagi nanti.');
+              }
+            });
+          });
+        }
+
+        if (canDelete) {
+          listEl.querySelectorAll('.btn-nota-del').forEach(btn => {
+            btn.addEventListener('click', () => {
+              if (currentRole !== 'Admin') return showToast('Hanya role Admin yang dapat menghapus foto nota.');
+              const pid = btn.dataset.notaDel;
+              if (!confirm('Hapus foto nota ini? (Salinan di Google Drive juga akan dipindahkan ke Sampah)')) return;
+              const removed = (target.notaPhotos || []).find(p => String(p.id) === String(pid));
+              target.notaPhotos = (target.notaPhotos || []).filter(p => String(p.id) !== String(pid));
+              if (removed && removed.gdriveFileId) {
+                deleteNotaFromGDrive(removed.gdriveFileId);
+              }
+              saveData();
+              renderProductionControl();
+              renderNotaPhotos();
+              showToast('Foto nota berhasil dihapus.');
+            });
+          });
+        }
+      }
+
+      async function handleFiles(fileList) {
+        const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith('image/'));
+        if (!files.length) return;
+        if (statusEl) {
+          statusEl.classList.remove('hidden');
+          statusEl.textContent = `Mengompres ${files.length} foto nota ke HD hemat ukuran...`;
+        }
+        let added = 0;
+        let lastInfo = '';
+        for (const f of files) {
+          try {
+            const comp = await compressReceiptImageToHd(f);
+            const newPhoto = {
+              id: 'nt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+              dataUrl: comp.dataUrl,
+              mime: comp.mime,
+              width: comp.width,
+              height: comp.height,
+              origBytes: f.size || 0,
+              sizeBytes: comp.bytes || 0,
+              uploadedAt: new Date().toISOString(),
+              uploadedBy: currentRole || 'User'
+            };
+            if (statusEl) statusEl.textContent = `Menyimpan & membackup foto ke Google Drive...`;
+            let driveNote = '';
+            try {
+              const up = await uploadNotaToGDrive(comp, {
+                date: target.date,
+                label: summaryLabel,
+                index: target.notaPhotos.length + 1
+              });
+              if (up && up.ok && up.fileId) {
+                newPhoto.gdriveFileId = up.fileId;
+                newPhoto.gdriveViewUrl = up.viewUrl || `https://drive.google.com/file/d/${up.fileId}/view`;
+                newPhoto.gdriveDownloadUrl = up.downloadUrl || `https://drive.google.com/uc?export=download&id=${up.fileId}`;
+                driveNote = ' + terbackup ke Drive';
+              } else {
+                driveNote = ' (Drive belum tersambung, bisa klik Backup nanti)';
+              }
+            } catch (driveErr) {
+              console.warn('GDrive backup skipped:', driveErr);
+              driveNote = ' (Drive belum tersambung, bisa klik Backup nanti)';
+            }
+            target.notaPhotos.push(newPhoto);
+            added++;
+            lastInfo = `${formatBytesCompact(f.size)} → ${formatBytesCompact(comp.bytes)} (${comp.mime === 'image/webp' ? 'WebP' : 'JPG'} HD)${driveNote}`;
+          } catch (err) {
+            console.error(err);
+            showToast(`Gagal memproses ${f.name || 'gambar'}`);
+          }
+        }
+        if (statusEl) {
+          statusEl.classList.add('hidden');
+          statusEl.textContent = '';
+        }
+        if (added > 0) {
+          saveData();
+          renderProductionControl();
+          renderNotaPhotos();
+          showToast(added === 1 ? `Foto nota tersimpan: ${lastInfo}` : `${added} foto nota berhasil dikompres & disimpan.`);
+        }
+      }
+
+      const camInp = document.getElementById('shopNotaCamInput');
+      const galInp = document.getElementById('shopNotaGalleryInput');
+      if (camInp) camInp.addEventListener('change', () => { handleFiles(camInp.files); camInp.value = ''; });
+      if (galInp) galInp.addEventListener('change', () => { handleFiles(galInp.files); galInp.value = ''; });
+
+      renderNotaPhotos();
+    }
+
     function openShoppingModal(editId = null, auditMeta = null) {
       if (!canEditCal()) return showToast('Akses input/edit Production Control khusus Admin dan PIC Produksi');
       pcEnsureArrays();
@@ -5923,6 +6449,7 @@
           note: (fd.get('note') || '').trim(),
           validatedBy: existing ? (existing.validatedBy || '') : '',
           validatedAt: existing ? (existing.validatedAt || '') : '',
+          notaPhotos: existing && Array.isArray(existing.notaPhotos) ? existing.notaPhotos : [],
           updatedAt: new Date().toISOString()
         };
         if (existing) {
@@ -6499,7 +7026,7 @@
 
       const shopBody = document.getElementById('pcShopTableBody');
       if (!filteredShop.length) {
-        shopBody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-500">Belum ada data pengajuan belanja untuk filter ini.</td></tr>';
+        shopBody.innerHTML = '<tr><td colspan="10" class="py-6 text-center text-slate-500">Belum ada data pengajuan belanja untuk filter ini.</td></tr>';
       } else {
         shopBody.innerHTML = filteredShop.map((s, idx) => {
           const items = getShopItems(s);
@@ -6541,6 +7068,22 @@
                           <button type="button" data-shop-val="${s.id}" data-val-status="Ditolak" class="pc-shop-val px-2.5 py-1 text-[10px] font-bold rounded-md border transition bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-600 hover:text-white">✕ Tolak</button>
                         </div>`
                 ) : `<span class="text-[10px] text-slate-400 italic">${stNorm === 'ACC' ? 'Sudah ACC' : stNorm === 'Ditolak' ? 'Ditolak' : 'Khusus Owner'}</span>`}
+              </td>
+              <td class="py-2.5 px-4 whitespace-nowrap">
+                ${(() => {
+                  const photos = Array.isArray(s.notaPhotos) ? s.notaPhotos.filter(p => p && p.dataUrl) : [];
+                  if (photos.length > 0) {
+                    return `
+                      <button type="button" onclick="openShopNotaModal('${s.id}')" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-[10px] font-bold transition" title="Lihat, download, atau tambah foto nota">
+                        <img src="${photos[0].dataUrl}" alt="Nota" class="w-5 h-5 rounded object-cover border border-blue-200" />
+                        <span>Nota (${photos.length})</span>
+                      </button>
+                    `;
+                  }
+                  return editable
+                    ? `<button type="button" onclick="openShopNotaModal('${s.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-800 border border-slate-300 hover:border-blue-300 text-[10px] font-semibold transition">+ Foto Nota</button>`
+                    : `<span class="text-[10px] text-slate-400 italic">Belum ada</span>`;
+                })()}
               </td>
               <td class="py-2.5 px-4 text-slate-500 max-w-[160px] truncate" title="${String(s.note || '').replace(/"/g, '&quot;')}">${s.note || '-'}</td>
               <td class="py-2.5 px-4 text-right whitespace-nowrap">
