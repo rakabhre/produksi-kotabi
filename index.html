@@ -336,13 +336,6 @@
         <div class="flex flex-wrap gap-2">
           <select id="joMonthFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"></select>
           <select id="joYearFilter" aria-label="Pilih Tahun JO" class="px-3 py-2 text-sm font-semibold border border-blue-200 rounded-lg bg-blue-50 text-blue-900 cursor-pointer"></select>
-          <select id="joStatusFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white">
-            <option value="all">Semua Status</option>
-            <option value="Terjadwal">Terjadwal</option>
-            <option value="Proses Produksi">Proses Produksi</option>
-            <option value="QC & Finishing">QC &amp; Finishing</option>
-            <option value="Selesai">Selesai</option>
-          </select>
         </div>
       </div>
 
@@ -358,7 +351,6 @@
                 <th class="py-3 px-4">PIC Job Order</th>
                 <th class="py-3 px-4">Tahap Proses</th>
                 <th class="py-3 px-4">Tanggal Closing &amp; Date Line</th>
-                <th class="py-3 px-4 text-center">Status</th>
                 <th class="py-3 px-4 text-right">Aksi</th>
               </tr>
             </thead>
@@ -1744,7 +1736,7 @@
       if (miniCalEl) return miniCalEl;
       const el = document.createElement('div');
       el.id = 'miniCalPopover';
-      el.className = 'hidden fixed z-[90] w-72 bg-white border border-slate-200 rounded-xl shadow-2xl p-3 select-none';
+      el.className = 'hidden fixed z-[250] w-72 bg-white border border-slate-200 rounded-xl shadow-2xl p-3 select-none';
       el.addEventListener('click', e => e.stopPropagation());
       document.body.appendChild(el);
       document.addEventListener('click', e => {
@@ -2222,29 +2214,36 @@
     (() => {
       const mbd = document.getElementById('modalBackdrop');
       if (!mbd) return;
+      function findInnerScrollable(target, body) {
+        let el = target;
+        while (el && el !== body) {
+          if (el.scrollHeight > el.clientHeight + 1) {
+            const ovY = getComputedStyle(el).overflowY;
+            if (ovY === 'auto' || ovY === 'scroll') return el;
+          }
+          el = el.parentElement;
+        }
+        return null;
+      }
       mbd.addEventListener('wheel', e => {
         const body = document.getElementById('modalBody');
         if (!body || !body.contains(e.target)) {
           e.preventDefault();
           return;
         }
-        const scrollable = body.scrollHeight > body.clientHeight;
-        if (!scrollable) {
+        const inner = findInnerScrollable(e.target, body);
+        if (inner) {
+          const innerTop = inner.scrollTop <= 0 && e.deltaY < 0;
+          const innerBot = inner.scrollTop + inner.clientHeight >= inner.scrollHeight - 1 && e.deltaY > 0;
+          if (!innerTop && !innerBot) return;
+          if (body.scrollHeight <= body.clientHeight + 1) {
+            e.preventDefault();
+            return;
+          }
+        }
+        if (body.scrollHeight <= body.clientHeight + 1) {
           e.preventDefault();
           return;
-        }
-        let el = e.target;
-        while (el && el !== body) {
-          if (el.scrollHeight > el.clientHeight + 1) {
-            const ovY = getComputedStyle(el).overflowY;
-            if (ovY === 'auto' || ovY === 'scroll') {
-              const innerTop = el.scrollTop <= 0 && e.deltaY < 0;
-              const innerBot = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && e.deltaY > 0;
-              if (!innerTop && !innerBot) return;
-              break;
-            }
-          }
-          el = el.parentElement;
         }
         const atTop = body.scrollTop <= 0 && e.deltaY < 0;
         const atBottom = body.scrollTop + body.clientHeight >= body.scrollHeight - 1 && e.deltaY > 0;
@@ -2252,7 +2251,13 @@
       }, { passive: false });
       mbd.addEventListener('touchmove', e => {
         const body = document.getElementById('modalBody');
-        if (!body || !body.contains(e.target) || body.scrollHeight <= body.clientHeight) {
+        if (!body || !body.contains(e.target)) {
+          e.preventDefault();
+          return;
+        }
+        const inner = findInnerScrollable(e.target, body);
+        if (inner) return;
+        if (body.scrollHeight <= body.clientHeight + 1) {
           e.preventDefault();
         }
       }, { passive: false });
@@ -3017,7 +3022,7 @@
         `;
       }).join('');
 
-      const dailyTabCount = prodHist.length || calHistory.length;
+      const dailyTabCount = prodHist.length;
       const dailyTabContent = `
         <div class="space-y-3">
           ${prodComps.length > 0 ? `
@@ -3026,10 +3031,11 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${prodLatestCards}</div>
             </div>
           ` : ''}
+          ${prodHist.length > 0 ? `
           <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
             <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <p class="text-[11px] font-bold text-slate-800">Riwayat Proses Harian${prodHist.length ? ' per Produk' : ' (Global JO)'}</p>
-              ${prodHist.length > 0 && prodComps.length > 1 ? `
+              <p class="text-[11px] font-bold text-slate-800">Riwayat Proses Harian per Produk</p>
+              ${prodComps.length > 1 ? `
                 <select id="joDetailProdHistFilter" class="px-2 py-1 border border-slate-300 rounded-lg text-[10px] font-semibold bg-white">
                   <option value="">Semua Produk</option>
                   ${prodComps.map(c => `<option value="${escJoAttr(String(c.name || '').trim().toLowerCase())}">${escJoAttr(c.name)}</option>`).join('')}
@@ -3037,48 +3043,30 @@
               ` : ''}
             </div>
             <div id="joDetailProdHistTable" class="max-h-[280px] overflow-y-auto overscroll-contain">
-              ${prodHist.length > 0 ? `
-                <table class="w-full text-left text-[11px]">
-                  <thead class="bg-slate-50 text-slate-600 sticky top-0 border-b border-slate-200">
-                    <tr>
-                      <th class="py-1.5 px-3">Tanggal</th>
-                      <th class="py-1.5 px-3">Produk</th>
-                      <th class="py-1.5 px-3">Tahap Proses</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100">
-                    ${prodHist.map(h => {
-                      const dispName = prodNameMap.get(h.prodKey) || h.prodKey;
-                      return `
-                        <tr data-prod-key="${escJoAttr(h.prodKey)}" class="hover:bg-slate-50">
-                          <td class="py-1.5 px-3 whitespace-nowrap font-semibold text-slate-700">${formatDateID(h.date)}</td>
-                          <td class="py-1.5 px-3 font-medium text-slate-900">${escJoAttr(dispName)}</td>
-                          <td class="py-1.5 px-3 whitespace-nowrap"><span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${processBadgeClass(h.stage)}">${escJoAttr(h.stage)}</span></td>
-                        </tr>
-                      `;
-                    }).join('')}
-                  </tbody>
-                </table>
-              ` : calHistory.length > 0 ? `
-                <table class="w-full text-left text-[11px]">
-                  <thead class="bg-slate-50 text-slate-600 sticky top-0 border-b border-slate-200">
-                    <tr>
-                      <th class="py-1.5 px-3">Tanggal</th>
-                      <th class="py-1.5 px-3">Tahap Proses (Global JO)</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100">
-                    ${calHistory.map(h => `
-                      <tr class="hover:bg-slate-50">
+              <table class="w-full text-left text-[11px]">
+                <thead class="bg-slate-50 text-slate-600 sticky top-0 border-b border-slate-200">
+                  <tr>
+                    <th class="py-1.5 px-3">Tanggal</th>
+                    <th class="py-1.5 px-3">Produk</th>
+                    <th class="py-1.5 px-3">Tahap Proses</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${prodHist.map(h => {
+                    const dispName = prodNameMap.get(h.prodKey) || h.prodKey;
+                    return `
+                      <tr data-prod-key="${escJoAttr(h.prodKey)}" class="hover:bg-slate-50">
                         <td class="py-1.5 px-3 whitespace-nowrap font-semibold text-slate-700">${formatDateID(h.date)}</td>
+                        <td class="py-1.5 px-3 font-medium text-slate-900">${escJoAttr(dispName)}</td>
                         <td class="py-1.5 px-3 whitespace-nowrap"><span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${processBadgeClass(h.stage)}">${escJoAttr(h.stage)}</span></td>
                       </tr>
-                    `).join('')}
-                  </tbody>
-                </table>
-              ` : `<div class="p-6 text-center text-slate-500 text-xs">Belum ada riwayat proses harian yang diinput untuk JO ini.</div>`}
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
             </div>
           </div>
+          ` : ''}
         </div>
       `;
 
@@ -3180,7 +3168,6 @@
     function renderJobOrderTable() {
       const q = (document.getElementById('joSearch').value || '').toLowerCase();
       const mFilter = document.getElementById('joMonthFilter').value;
-      const sFilter = document.getElementById('joStatusFilter').value;
 
       const filtered = data.jobOrders.filter(jo => {
         if (jo.shipped) return false;
@@ -3199,21 +3186,17 @@
           (mFilter === 'year' && (closeYr === selectedYear || delivYr === selectedYear)) ||
           ((closeYr === selectedYear && closeMo >= 0 && matchPeriodFilterValue(closeMo, mFilter)) ||
            (delivYr === selectedYear && delivMo >= 0 && matchPeriodFilterValue(delivMo, mFilter)));
-        const matchS = sFilter === 'all' || jo.status === sFilter;
-        return matchQ && matchM && matchS;
+        return matchQ && matchM;
       });
 
       renderJoAuditLogs();
       const tbody = document.getElementById('joTableBody');
       if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-500">Belum ada Job Order. Klik "+ Tambah Job Order" untuk mulai mencatat.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="py-6 text-center text-slate-500">Belum ada Job Order. Klik "+ Tambah Job Order" untuk mulai mencatat.</td></tr>';
         return;
       }
 
       tbody.innerHTML = filtered.map(jo => {
-        const badge = jo.status === 'Selesai' ? 'bg-emerald-100 text-emerald-700' :
-                      jo.status === 'Proses Produksi' ? 'bg-amber-100 text-amber-800' :
-                      jo.status === 'QC & Finishing' ? 'bg-purple-100 text-purple-700' : 'bg-slate-100 text-slate-700';
         const proc = jo.processStage || 'Briefing JO';
         const canEditCore = canEditJo();
         return `
@@ -3234,9 +3217,6 @@
               <span class="text-slate-500 block">Closing: ${formatDateID(jo.startDate)}</span>
               <span class="font-semibold text-amber-700 block">DL Prod: ${formatDateID(jo.deadlineProduksi || jo.deadline)} ${jo.actualFinish ? `<span class="text-slate-500 font-normal">(Akt: ${formatDateID(jo.actualFinish)})</span>` : ''}</span>
               <span class="font-semibold text-slate-900 block">DL Deliv: ${formatDateID(jo.deadlineDelivery || jo.deadline)} ${jo.actualDelivery ? `<span class="text-slate-500 font-normal">(Akt: ${formatDateID(jo.actualDelivery)})</span>` : ''}</span>
-            </td>
-            <td class="py-3 px-4 text-center">
-              <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full ${badge}">${jo.status}</span>
             </td>
             <td class="py-3 px-4 text-right">
               <div class="inline-flex flex-wrap justify-end gap-1.5">
@@ -3478,12 +3458,6 @@
             <div><label class="block text-xs font-medium text-slate-600 mb-1">Tanggal Closing</label><input name="startDate" type="date" required value="${jo ? jo.startDate : defStart}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
             <div><label class="block text-xs font-medium text-slate-600 mb-1">Date Line Produksi</label><input name="deadlineProduksi" type="date" required value="${jo ? (jo.deadlineProduksi || jo.deadline) : defDlProd}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
             <div><label class="block text-xs font-medium text-slate-600 mb-1">Date Line Delivery</label><input name="deadlineDelivery" type="date" required value="${jo ? (jo.deadlineDelivery || jo.deadline) : defDlDeliv}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
-          </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Status</label>
-            <select name="status" class="w-full px-2 py-2 border border-slate-200 rounded-lg text-sm bg-white">
-              ${['Terjadwal', 'Proses Produksi', 'QC & Finishing', 'Selesai'].map(st => `<option value="${st}" ${jo && jo.status === st ? 'selected' : ''}>${st}</option>`).join('')}
-            </select>
           </div>
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
             <p class="text-[11px] font-bold text-slate-700">Pengiriman <span class="font-normal text-slate-400">(opsional — bisa diisi di akhir)</span></p>
@@ -3775,7 +3749,7 @@
           shipExpedition: String(fd.get('shipExpedition') || '').trim(),
           invoice: jo ? (Number(jo.invoice) || 0) : 0,
           dpPaid: jo ? (Number(jo.dpPaid) || 0) : 0,
-          status: fd.get('status'),
+          status: jo ? (jo.status || 'Terjadwal') : 'Terjadwal',
           fgUnfinished: jo ? (Number(jo.fgUnfinished) || 0) : 0,
           fgReady: jo ? (Number(jo.fgReady) || 0) : 0,
           components: newComponents
@@ -5239,7 +5213,7 @@
             </select>
           </div>
           <div class="space-y-2">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="block text-xs font-medium text-slate-600">Mode Input Proses</label>
               <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 text-[11px] font-bold">
                 <button type="button" id="calModeGlobalBtn" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm">Semua Produk</button>
@@ -5253,9 +5227,9 @@
               </select>
             </div>
             <div id="calProdStageWrap" class="hidden rounded-xl border border-blue-200 bg-blue-50/60 p-2.5 space-y-2">
-              <div class="flex items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
                 <p class="text-[11px] font-bold text-blue-950">Pilih Proses per Produk</p>
-                <button type="button" id="btnCalApplyAllProd" class="px-2 py-0.5 rounded bg-white border border-blue-300 text-[10px] font-bold text-blue-800 hover:bg-blue-100">Samakan Semua</button>
+                <button type="button" id="btnCalApplyAllProd" class="px-2.5 py-1 rounded bg-white border border-blue-300 text-[10px] font-bold text-blue-800 hover:bg-blue-100">Samakan Semua</button>
               </div>
               <div id="calProdStageList" class="space-y-1.5 max-h-[220px] overflow-y-auto overscroll-contain pr-0.5"></div>
             </div>
@@ -5332,12 +5306,12 @@
           const latestSaved = getLatestProductProcess(curJo.id, c.name);
           const pickStage = savedAtDate || (latestSaved ? latestSaved.stage : fallbackStage);
           return `
-            <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-blue-200">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-blue-200">
               <div class="min-w-0 flex-1">
-                <p class="text-[11px] font-bold text-slate-900 truncate">${idx + 1}. ${escJoAttr(c.name)}</p>
-                ${savedAtDate ? `<p class="text-[9px] text-emerald-700 font-semibold">Tersimpan tgl ini</p>` : (latestSaved ? `<p class="text-[9px] text-slate-400">Terakhir: ${formatDateID(latestSaved.date)}</p>` : '')}
+                <p class="text-xs sm:text-[11px] font-bold text-slate-900 truncate">${idx + 1}. ${escJoAttr(c.name)}</p>
+                ${savedAtDate ? `<p class="text-[10px] sm:text-[9px] text-emerald-700 font-semibold">Tersimpan tgl ini</p>` : (latestSaved ? `<p class="text-[10px] sm:text-[9px] text-slate-400">Terakhir: ${formatDateID(latestSaved.date)}</p>` : '')}
               </div>
-              <select data-cal-prod-name="${escJoAttr(c.name)}" class="cal-prod-stage-sel shrink-0 px-2 py-1 border border-slate-300 rounded-lg text-[11px] font-semibold bg-white">
+              <select data-cal-prod-name="${escJoAttr(c.name)}" class="cal-prod-stage-sel w-full sm:w-auto sm:min-w-[165px] shrink-0 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold bg-white">
                 ${PROCESS_STAGES.map(ps => `<option value="${ps}" ${pickStage === ps ? 'selected' : ''}>${ps}</option>`).join('')}
               </select>
             </div>
@@ -11163,7 +11137,7 @@
     }
 
     document.getElementById('btnAddJo').addEventListener('click', () => openJoModal(null));
-    ['joSearch', 'joMonthFilter', 'joStatusFilter'].forEach(id => document.getElementById(id).addEventListener('input', renderJobOrderTable));
+    ['joSearch', 'joMonthFilter'].forEach(id => document.getElementById(id)?.addEventListener('input', renderJobOrderTable));
     document.getElementById('joYearFilter').addEventListener('change', e => {
       const mEl = document.getElementById('joMonthFilter');
       if (mEl && mEl.value === 'all') mEl.value = 'year';
@@ -12168,7 +12142,7 @@
       });
     }
 
-    function openHppModal(editKey, preselectJoId, preselectProd) {
+    function openHppModal(editKey, preselectJoId, preselectProd, returnToQueue = false) {
       if (!canEditHpp()) return showNoAccessPopup('Hanya <strong>Admin</strong> yang dapat menginput atau mengedit HPP.');
       if (!Array.isArray(data.hppLogs)) data.hppLogs = [];
       if (!data.jobOrders.length) {
@@ -12177,6 +12151,7 @@
       }
       const existing = editKey ? data.hppLogs.find(h => getHppEntryKey(h) === editKey) : null;
       const safe = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      const escBack = () => { if (returnToQueue) openHppQueueModal(); else closeModal(); };
       const joOptions = data.jobOrders.map(j => {
         const comps = getJoComponents(j);
         const info = comps.length > 1 ? ` — ${comps.length} produk` : '';
@@ -12184,6 +12159,10 @@
         return `<option value="${safe(j.id)}" ${selJo ? 'selected' : ''}>${safe(j.id)} — ${safe(j.client)} (${Number(j.qty || 0).toLocaleString('id-ID')} pcs${info})</option>`;
       }).join('');
       const initType = existing && existing.type === 'jual_beli' ? 'jual_beli' : 'cmt';
+      const initialJoId = existing ? existing.joId : (preselectJoId || data.jobOrders[0].id);
+      const initialJo = data.jobOrders.find(j => j.id === initialJoId) || data.jobOrders[0];
+      const initialComps = initialJo ? getJoComponents(initialJo) : [];
+      const defaultBatch = !existing && initialComps.length > 1 && !preselectProd;
 
       openModal(existing ? `Edit HPP — ${existing.joId}${existing.productName ? ' (' + existing.productName + ')' : ''}` : 'Input HPP Produksi Job Order', `
         <form id="hppForm" class="space-y-4">
@@ -12199,6 +12178,16 @@
               <input id="hppQtyDisplay" type="text" readonly class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-bold text-blue-900 bg-blue-50/60" />
             </div>
           </div>
+
+          ${!existing ? `
+          <div id="hppInputModeWrap" class="${initialComps.length > 1 ? '' : 'hidden'} flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+            <span class="text-xs font-semibold text-slate-700">Mode Input Produk</span>
+            <div class="inline-flex rounded-lg bg-slate-200/70 p-0.5 border border-slate-200 text-[11px] font-bold">
+              <button type="button" id="hppModeBatchBtn" class="px-2.5 py-1 rounded-md transition ${defaultBatch ? 'bg-white text-blue-950 shadow-sm' : 'text-slate-600'}">Per Produk (Sekaligus)</button>
+              <button type="button" id="hppModeSingleBtn" class="px-2.5 py-1 rounded-md transition ${!defaultBatch ? 'bg-white text-blue-950 shadow-sm' : 'text-slate-600'}">Satu Produk / Gabungan</button>
+            </div>
+          </div>
+          ` : ''}
 
           <div id="hppProductWrap" class="hidden">
             <label class="block text-xs font-medium text-indigo-700 mb-1">Pilih Produk (berdasarkan Database JO)</label>
@@ -12225,33 +12214,45 @@
             </div>
           </div>
 
-          <!-- Fields Jual Beli Mitra -->
-          <div id="hppJualBeliFields" class="${initType === 'jual_beli' ? '' : 'hidden'} p-3.5 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2">
-            <label class="block text-xs font-bold text-amber-900">Harga Jual Beli Mitra / pcs (Rp) *</label>
-            <input id="hppHargaJualBeli" type="number" min="0" step="any" value="${existing ? (existing.hargaJualBeli || 0) : 0}" class="hpp-calc-input w-full px-3 py-2 border border-amber-300 bg-white rounded-lg text-sm font-bold text-amber-900 tabular-nums" />
+          <!-- Multi-product Batch Input Wrap -->
+          <div id="hppBatchWrap" class="hidden space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <p class="text-xs font-bold text-blue-950">Isi HPP Beberapa Produk Sekaligus</p>
+              <span class="text-[10px] text-slate-500">Produk yang nilainya 0 / kosong akan dilewati (tidak menimpa).</span>
+            </div>
+            <div id="hppBatchList" class="space-y-2.5 max-h-[42vh] overflow-y-auto overscroll-contain pr-1"></div>
           </div>
 
-          <!-- Fields CMT -->
-          <div id="hppCmtFields" class="${initType === 'cmt' ? '' : 'hidden'} grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Biaya Peralatan / pcs (Rp)</label>
-              <input id="hppPeralatan" type="number" min="0" step="any" value="${existing ? (existing.peralatan || 0) : 0}" class="hpp-calc-input w-full px-3 py-2 border border-slate-200 rounded-lg text-sm tabular-nums" />
+          <!-- Single-entry Fields -->
+          <div id="hppSingleWrap" class="space-y-4">
+            <!-- Fields Jual Beli Mitra -->
+            <div id="hppJualBeliFields" class="${initType === 'jual_beli' ? '' : 'hidden'} p-3.5 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2">
+              <label class="block text-xs font-bold text-amber-900">Harga Jual Beli Mitra / pcs (Rp) *</label>
+              <input id="hppHargaJualBeli" type="number" min="0" step="any" value="${existing ? (existing.hargaJualBeli || 0) : 0}" class="hpp-calc-input w-full px-3 py-2 border border-amber-300 bg-white rounded-lg text-sm font-bold text-amber-900 tabular-nums" />
             </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Biaya CMT / pcs (Rp)</label>
-              <input id="hppCmt" type="number" min="0" step="any" value="${existing ? (existing.cmt || 0) : 0}" class="hpp-calc-input w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-lg text-sm font-semibold text-blue-900 tabular-nums" />
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Biaya Cutting / pcs (Rp)</label>
-              <input id="hppCutting" type="number" min="0" step="any" value="${existing ? (existing.cutting || 0) : 0}" class="hpp-calc-input w-full px-3 py-2 border border-slate-200 rounded-lg text-sm tabular-nums" />
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Biaya Jahit / pcs (Rp)</label>
-              <input id="hppJahit" type="number" min="0" step="any" value="${existing ? (existing.jahit || 0) : 0}" class="hpp-calc-input w-full px-3 py-2 border border-slate-200 rounded-lg text-sm tabular-nums" />
-            </div>
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-slate-600 mb-1">Biaya Finishing / pcs (Rp)</label>
-              <input id="hppFinishing" type="number" min="0" step="any" value="${existing ? (existing.finishing || 0) : 0}" class="hpp-calc-input w-full px-3 py-2 border border-slate-200 rounded-lg text-sm tabular-nums" />
+
+            <!-- Fields CMT -->
+            <div id="hppCmtFields" class="${initType === 'cmt' ? '' : 'hidden'} grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Biaya Peralatan / pcs (Rp)</label>
+                <input id="hppPeralatan" type="number" min="0" step="any" value="${existing ? (existing.peralatan || 0) : 0}" class="hpp-calc-input w-full px-3 py-2 border border-slate-200 rounded-lg text-sm tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Biaya CMT / pcs (Rp)</label>
+                <input id="hppCmt" type="number" min="0" step="any" value="${existing ? (existing.cmt || 0) : 0}" class="hpp-calc-input w-full px-3 py-2 border border-blue-200 bg-blue-50/30 rounded-lg text-sm font-semibold text-blue-900 tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Biaya Cutting / pcs (Rp)</label>
+                <input id="hppCutting" type="number" min="0" step="any" value="${existing ? (existing.cutting || 0) : 0}" class="hpp-calc-input w-full px-3 py-2 border border-slate-200 rounded-lg text-sm tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Biaya Jahit / pcs (Rp)</label>
+                <input id="hppJahit" type="number" min="0" step="any" value="${existing ? (existing.jahit || 0) : 0}" class="hpp-calc-input w-full px-3 py-2 border border-slate-200 rounded-lg text-sm tabular-nums" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-medium text-slate-600 mb-1">Biaya Finishing / pcs (Rp)</label>
+                <input id="hppFinishing" type="number" min="0" step="any" value="${existing ? (existing.finishing || 0) : 0}" class="hpp-calc-input w-full px-3 py-2 border border-slate-200 rounded-lg text-sm tabular-nums" />
+              </div>
             </div>
           </div>
 
@@ -12267,44 +12268,163 @@
           </div>
 
           <div class="flex items-center justify-center w-full gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="flex-1 text-center px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">Batal</button>
+            <button type="button" id="btnHppCancel" class="flex-1 text-center px-4 py-2 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg">${returnToQueue ? 'Kembali ke Antrian' : 'Batal'}</button>
             <button type="submit" class="flex-1 text-center px-4 py-2 text-xs font-bold text-white bg-blue-900 hover:bg-blue-800 rounded-lg">Simpan HPP</button>
           </div>
         </form>
-      `);
+      `, { size: 'xl' });
 
       const joSel = document.getElementById('hppJoSelect');
+      const modeWrap = document.getElementById('hppInputModeWrap');
+      const modeBatchBtn = document.getElementById('hppModeBatchBtn');
+      const modeSingleBtn = document.getElementById('hppModeSingleBtn');
+      const batchWrap = document.getElementById('hppBatchWrap');
+      const batchList = document.getElementById('hppBatchList');
+      const singleWrap = document.getElementById('hppSingleWrap');
       const prodWrap = document.getElementById('hppProductWrap');
       const prodSel = document.getElementById('hppProductSelect');
       const qtyDisp = document.getElementById('hppQtyDisplay');
       const cmtFields = document.getElementById('hppCmtFields');
       const jbFields = document.getElementById('hppJualBeliFields');
+      const prevBox = document.getElementById('hppPreviewBox');
       const prevContent = document.getElementById('hppPreviewContent');
+
+      let hppMode = defaultBatch ? 'batch' : 'single';
+
+      document.getElementById('btnHppCancel')?.addEventListener('click', escBack);
 
       function getSelectedType() {
         return document.querySelector('input[name="hppType"]:checked')?.value === 'jual_beli' ? 'jual_beli' : 'cmt';
+      }
+
+      function renderBatchRows() {
+        if (!batchList) return;
+        const joId = existing ? existing.joId : joSel.value;
+        const jo = data.jobOrders.find(j => j.id === joId);
+        const comps = jo ? getJoComponents(jo) : [];
+        const type = getSelectedType();
+        if (!comps.length) {
+          batchList.innerHTML = `<p class="text-xs text-slate-500 p-3 text-center">JO ini belum memiliki rincian produk terpisah.</p>`;
+          return;
+        }
+        batchList.innerHTML = comps.map((c, idx) => {
+          const exLog = (data.hppLogs || []).find(h => h.joId === joId && h.productName === c.name);
+          const qty = Number(c.qty) || 0;
+          const isSaved = !!exLog;
+          const vJb = exLog && exLog.type === 'jual_beli' ? (exLog.hargaJualBeli || 0) : '';
+          const vPer = exLog && exLog.type !== 'jual_beli' ? (exLog.peralatan || 0) : '';
+          const vCut = exLog && exLog.type !== 'jual_beli' ? (exLog.cutting || 0) : '';
+          const vJah = exLog && exLog.type !== 'jual_beli' ? (exLog.jahit || 0) : '';
+          const vFin = exLog && exLog.type !== 'jual_beli' ? (exLog.finishing || 0) : '';
+          const vCmt = exLog && exLog.type !== 'jual_beli' ? (exLog.cmt || 0) : '';
+          return `
+            <div class="hpp-batch-row p-3 rounded-xl border ${isSaved ? 'border-emerald-200 bg-emerald-50/40' : 'border-slate-200 bg-white'} space-y-2" data-prod-name="${safe(c.name)}" data-prod-qty="${qty}">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-xs font-bold text-slate-900">${idx + 1}. ${safe(formatJoCompDisplay(c))}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-bold">${qty.toLocaleString('id-ID')} pcs</span>
+                  ${isSaved ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Sudah Ada</span>` : `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">Belum Diisi</span>`}
+                </div>
+                <span class="hpp-batch-row-summary text-[11px] font-bold text-slate-700 tabular-nums"></span>
+              </div>
+              ${type === 'jual_beli' ? `
+                <div class="max-w-xs">
+                  <label class="block text-[10px] font-semibold text-amber-900 mb-1">Harga Jual Beli Mitra / pcs (Rp)</label>
+                  <input type="number" min="0" step="any" placeholder="0" value="${vJb}" class="hpp-b-jb w-full px-2.5 py-1.5 border border-amber-300 bg-white rounded-lg text-xs font-bold text-amber-900 tabular-nums" />
+                </div>
+              ` : `
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  <div><label class="block text-[10px] text-slate-500 mb-0.5">Peralatan</label><input type="number" min="0" step="any" placeholder="0" value="${vPer}" class="hpp-b-peralatan w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs tabular-nums" /></div>
+                  <div><label class="block text-[10px] text-blue-800 font-semibold mb-0.5">CMT / pcs</label><input type="number" min="0" step="any" placeholder="0" value="${vCmt}" class="hpp-b-cmt w-full px-2 py-1.5 border border-blue-200 bg-blue-50/30 rounded-lg text-xs font-semibold text-blue-900 tabular-nums" /></div>
+                  <div><label class="block text-[10px] text-slate-500 mb-0.5">Cutting</label><input type="number" min="0" step="any" placeholder="0" value="${vCut}" class="hpp-b-cutting w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs tabular-nums" /></div>
+                  <div><label class="block text-[10px] text-slate-500 mb-0.5">Jahit</label><input type="number" min="0" step="any" placeholder="0" value="${vJah}" class="hpp-b-jahit w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs tabular-nums" /></div>
+                  <div><label class="block text-[10px] text-slate-500 mb-0.5">Finishing</label><input type="number" min="0" step="any" placeholder="0" value="${vFin}" class="hpp-b-finishing w-full px-2 py-1.5 border border-slate-200 rounded-lg text-xs tabular-nums" /></div>
+                </div>
+              `}
+            </div>
+          `;
+        }).join('');
+
+        batchList.querySelectorAll('.hpp-batch-row input').forEach(inp => {
+          inp.addEventListener('input', refreshBatchSummaries);
+        });
+        refreshBatchSummaries();
+      }
+
+      function refreshBatchSummaries() {
+        if (!batchList) return;
+        const type = getSelectedType();
+        batchList.querySelectorAll('.hpp-batch-row').forEach(row => {
+          const qty = Number(row.dataset.prodQty) || 0;
+          const sumEl = row.querySelector('.hpp-batch-row-summary');
+          if (!sumEl) return;
+          if (type === 'jual_beli') {
+            const jb = Number(row.querySelector('.hpp-b-jb')?.value) || 0;
+            sumEl.textContent = jb > 0 ? `Total: ${formatRp(jb * qty)}` : '—';
+          } else {
+            const c = calcHppRow({
+              type: 'cmt',
+              peralatan: row.querySelector('.hpp-b-peralatan')?.value,
+              cutting: row.querySelector('.hpp-b-cutting')?.value,
+              jahit: row.querySelector('.hpp-b-jahit')?.value,
+              finishing: row.querySelector('.hpp-b-finishing')?.value,
+              cmt: row.querySelector('.hpp-b-cmt')?.value
+            }, qty);
+            sumEl.textContent = (c.pcs.produksi > 0 || (Number(row.querySelector('.hpp-b-cmt')?.value) || 0) > 0)
+              ? `Prod: ${formatRp(c.pcs.produksi)}/pcs • Profit: ${formatRp(c.pcs.profit)}/pcs`
+              : '—';
+          }
+        });
       }
 
       function populateProductsForJo() {
         const joId = existing ? existing.joId : joSel.value;
         const jo = data.jobOrders.find(j => j.id === joId);
         const comps = jo ? getJoComponents(jo) : [];
+        if (modeWrap) modeWrap.classList.toggle('hidden', !!existing || comps.length <= 1);
+        if (!existing && comps.length <= 1) hppMode = 'single';
+
         if (comps.length > 0) {
-          prodWrap.classList.remove('hidden');
           const curProd = existing ? (existing.productName || '') : (preselectProd || '');
           prodSel.innerHTML =
             `<option value="" data-qty="${Number(jo.qty) || 0}" ${curProd === '' ? 'selected' : ''}>— Gabungan / Seluruh JO (${Number(jo.qty || 0).toLocaleString('id-ID')} pcs) —</option>` +
             comps.map(c => `<option value="${safe(c.name)}" data-qty="${Number(c.qty) || 0}" ${curProd === c.name ? 'selected' : ''}>${safe(formatJoCompDisplay(c))} (${Number(c.qty || 0).toLocaleString('id-ID')} pcs)</option>`).join('');
         } else {
-          prodWrap.classList.add('hidden');
           prodSel.innerHTML = '';
         }
+        applyHppMode();
+      }
+
+      function applyHppMode() {
+        const isBatch = !existing && hppMode === 'batch';
+        if (batchWrap) batchWrap.classList.toggle('hidden', !isBatch);
+        if (singleWrap) singleWrap.classList.toggle('hidden', isBatch);
+        if (prevBox) prevBox.classList.toggle('hidden', isBatch);
+        const joId = existing ? existing.joId : joSel.value;
+        const jo = data.jobOrders.find(j => j.id === joId);
+        const comps = jo ? getJoComponents(jo) : [];
+        if (prodWrap) prodWrap.classList.toggle('hidden', isBatch || comps.length === 0);
+        if (modeBatchBtn) {
+          modeBatchBtn.classList.toggle('bg-white', isBatch);
+          modeBatchBtn.classList.toggle('text-blue-950', isBatch);
+          modeBatchBtn.classList.toggle('shadow-sm', isBatch);
+          modeBatchBtn.classList.toggle('text-slate-600', !isBatch);
+        }
+        if (modeSingleBtn) {
+          modeSingleBtn.classList.toggle('bg-white', !isBatch);
+          modeSingleBtn.classList.toggle('text-blue-950', !isBatch);
+          modeSingleBtn.classList.toggle('shadow-sm', !isBatch);
+          modeSingleBtn.classList.toggle('text-slate-600', isBatch);
+        }
+        if (isBatch) renderBatchRows();
+        refreshPreview();
       }
 
       function getActiveQty() {
         const joId = existing ? existing.joId : joSel.value;
         const jo = data.jobOrders.find(j => j.id === joId);
         if (!jo) return 0;
+        if (hppMode === 'batch') return Number(jo.qty) || 0;
         if (prodSel && !prodWrap.classList.contains('hidden') && prodSel.selectedIndex >= 0) {
           return Number(prodSel.options[prodSel.selectedIndex].dataset.qty) || 0;
         }
@@ -12317,6 +12437,11 @@
         if (jbFields) jbFields.classList.toggle('hidden', type !== 'jual_beli');
         const qty = getActiveQty();
         if (qtyDisp) qtyDisp.value = `${qty.toLocaleString('id-ID')} pcs`;
+
+        if (hppMode === 'batch' && !existing) {
+          refreshBatchSummaries();
+          return;
+        }
 
         if (type === 'jual_beli') {
           const c = calcHppRow({ type: 'jual_beli', hargaJualBeli: document.getElementById('hppHargaJualBeli')?.value }, qty);
@@ -12362,19 +12487,75 @@
         }
       }
 
-      joSel?.addEventListener('change', () => { populateProductsForJo(); refreshPreview(); });
+      modeBatchBtn?.addEventListener('click', () => { hppMode = 'batch'; applyHppMode(); });
+      modeSingleBtn?.addEventListener('click', () => { hppMode = 'single'; applyHppMode(); });
+      joSel?.addEventListener('change', () => { populateProductsForJo(); });
       prodSel?.addEventListener('change', refreshPreview);
-      document.querySelectorAll('input[name="hppType"]').forEach(r => r.addEventListener('change', refreshPreview));
+      document.querySelectorAll('input[name="hppType"]').forEach(r => r.addEventListener('change', () => {
+        if (hppMode === 'batch' && !existing) renderBatchRows();
+        refreshPreview();
+      }));
       document.querySelectorAll('.hpp-calc-input').forEach(inp => inp.addEventListener('input', refreshPreview));
       populateProductsForJo();
-      refreshPreview();
 
       document.getElementById('hppForm')?.addEventListener('submit', e => {
         e.preventDefault();
         const joId = existing ? existing.joId : joSel.value;
-        const productName = existing ? (existing.productName || '') : (!prodWrap.classList.contains('hidden') ? (prodSel.value || '') : '');
         const jo = data.jobOrders.find(j => j.id === joId);
         const type = getSelectedType();
+        const note = (document.getElementById('hppNote').value || '').trim();
+
+        if (!existing && hppMode === 'batch' && batchList) {
+          let savedCount = 0;
+          batchList.querySelectorAll('.hpp-batch-row').forEach(row => {
+            const productName = row.dataset.prodName || '';
+            const qty = Number(row.dataset.prodQty) || 0;
+            const hargaJualBeli = type === 'jual_beli' ? (Number(row.querySelector('.hpp-b-jb')?.value) || 0) : 0;
+            const peralatan = type === 'cmt' ? (Number(row.querySelector('.hpp-b-peralatan')?.value) || 0) : 0;
+            const cutting = type === 'cmt' ? (Number(row.querySelector('.hpp-b-cutting')?.value) || 0) : 0;
+            const jahit = type === 'cmt' ? (Number(row.querySelector('.hpp-b-jahit')?.value) || 0) : 0;
+            const finishing = type === 'cmt' ? (Number(row.querySelector('.hpp-b-finishing')?.value) || 0) : 0;
+            const cmt = type === 'cmt' ? (Number(row.querySelector('.hpp-b-cmt')?.value) || 0) : 0;
+            const hasVal = type === 'jual_beli' ? hargaJualBeli > 0 : (peralatan > 0 || cutting > 0 || jahit > 0 || finishing > 0 || cmt > 0);
+            if (!hasVal) return;
+            const entryId = `${joId}::${productName}`;
+            const prevEx = data.hppLogs.find(h => getHppEntryKey(h) === entryId);
+            const entry = {
+              id: entryId,
+              joId,
+              productName,
+              client: jo ? jo.client : '-',
+              qty,
+              type,
+              hargaJualBeli,
+              peralatan,
+              cutting,
+              jahit,
+              finishing,
+              cmt,
+              note: note || (prevEx ? (prevEx.note || '') : ''),
+              validationStatus: prevEx ? (prevEx.validationStatus || '') : '',
+              validationNote: prevEx ? (prevEx.validationNote || '') : '',
+              validatedAt: prevEx ? (prevEx.validatedAt || '') : '',
+              updatedAt: new Date().toISOString()
+            };
+            const idx = data.hppLogs.findIndex(h => getHppEntryKey(h) === entryId);
+            if (idx >= 0) data.hppLogs[idx] = entry;
+            else data.hppLogs.unshift(entry);
+            savedCount++;
+          });
+          if (savedCount === 0) {
+            showToast('Isi minimal 1 harga produk terlebih dahulu.');
+            return;
+          }
+          saveData();
+          renderHppDashboard();
+          showToast(`${savedCount} produk HPP untuk ${joId} berhasil disimpan.`);
+          escBack();
+          return;
+        }
+
+        const productName = existing ? (existing.productName || '') : (!prodWrap.classList.contains('hidden') ? (prodSel.value || '') : '');
         const entryId = existing ? getHppEntryKey(existing) : `${joId}::${productName}`;
         const entry = {
           id: entryId,
@@ -12389,7 +12570,7 @@
           jahit: type === 'cmt' ? (Number(document.getElementById('hppJahit').value) || 0) : 0,
           finishing: type === 'cmt' ? (Number(document.getElementById('hppFinishing').value) || 0) : 0,
           cmt: type === 'cmt' ? (Number(document.getElementById('hppCmt').value) || 0) : 0,
-          note: (document.getElementById('hppNote').value || '').trim(),
+          note,
           validationStatus: existing ? (existing.validationStatus || '') : '',
           validationNote: existing ? (existing.validationNote || '') : '',
           validatedAt: existing ? (existing.validatedAt || '') : '',
@@ -12399,8 +12580,9 @@
         if (idx >= 0) data.hppLogs[idx] = entry;
         else data.hppLogs.unshift(entry);
         saveData();
-        closeModal();
         renderHppDashboard();
+        showToast(`HPP ${joId}${productName ? ' (' + productName + ')' : ''} berhasil disimpan.`);
+        escBack();
       });
     }
 
@@ -12462,13 +12644,13 @@
              <p class="text-xs text-slate-500">Tidak ada antrian JO yang belum diisi HPP-nya.</p>
            </div>`
         : `<div class="space-y-3">
-             <p class="text-xs text-slate-600">Terdapat <strong>${items.length} Job Order</strong> yang belum lengkap input HPP-nya. Klik <strong>Isi HPP</strong> untuk langsung mengisi.</p>
-             <div class="max-h-[60vh] overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+             <p class="text-xs text-slate-600">Terdapat <strong>${items.length} Job Order</strong> yang belum lengkap input HPP-nya. Klik <strong>Isi HPP</strong> untuk langsung mengisi beberapa produk sekaligus.</p>
+             <div class="max-h-[62vh] overflow-y-auto overscroll-contain divide-y divide-slate-100 border border-slate-200 rounded-xl">
                ${items.map(it => {
                  const j = it.jo;
                  const missBtns = (it.missingComps && it.missingComps.length > 1)
                    ? `<div class="flex flex-wrap gap-1.5 mt-2">
-                        ${it.missingComps.map(c => `<button type="button" onclick="openHppModal(null, '${safeJs(j.id)}', '${safeJs(c.name)}')" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100">+ ${safe(formatJoCompDisplay(c))} (${Number(c.qty || 0).toLocaleString('id-ID')} pcs)</button>`).join('')}
+                        ${it.missingComps.map(c => `<button type="button" onclick="openHppModal(null, '${safeJs(j.id)}', '${safeJs(c.name)}', true)" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 hover:bg-indigo-100">+ ${safe(formatJoCompDisplay(c))} (${Number(c.qty || 0).toLocaleString('id-ID')} pcs)</button>`).join('')}
                       </div>`
                    : '';
                  return `<div class="p-3 hover:bg-slate-50 flex items-start justify-between gap-3">
@@ -12480,14 +12662,14 @@
                      <p class="text-xs text-slate-700 font-medium mt-0.5">${safe(j.client)} &bull; ${Number(j.qty || 0).toLocaleString('id-ID')} pcs</p>
                      ${missBtns}
                    </div>
-                   <button type="button" onclick="openHppModal(null, '${safeJs(j.id)}', '${safeJs(it.missingComps && it.missingComps.length === 1 ? it.missingComps[0].name : '')}')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-blue-900 hover:bg-blue-800 transition">
+                   <button type="button" onclick="openHppModal(null, '${safeJs(j.id)}', '${safeJs(it.missingComps && it.missingComps.length === 1 ? it.missingComps[0].name : '')}', true)" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-blue-900 hover:bg-blue-800 transition">
                      + Isi HPP
                    </button>
                  </div>`;
                }).join('')}
              </div>
            </div>`;
-      openModal(`Antrian JO Belum Input HPP (${items.length})`, body);
+      openModal(`Antrian JO Belum Input HPP (${items.length})`, body, { size: 'xl' });
     }
 
     document.getElementById('btnHppQueue')?.addEventListener('click', openHppQueueModal);
