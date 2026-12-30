@@ -233,18 +233,29 @@
           <i id="kpiMenuChevron" data-lucide="chevron-down" class="w-4 h-4 text-blue-200 transition-transform duration-200"></i>
         </button>
         <div id="kpiSubMenu" class="hidden mt-1 ml-4 pl-3 border-l border-amber-300/35 space-y-1">
-          <button data-tab="kpileader" class="nav-tab tab-inactive w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition">
-            <i data-lucide="award" class="w-3.5 h-3.5 shrink-0"></i>
-            <span>KPI Leader</span>
-          </button>
-          <button data-tab="kpipic" class="nav-tab tab-inactive w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition">
-            <i data-lucide="user-check" class="w-3.5 h-3.5 shrink-0"></i>
-            <span>KPI PIC</span>
-          </button>
-          <button data-tab="kpipc" class="nav-tab tab-inactive w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition">
-            <i data-lucide="clipboard-list" class="w-3.5 h-3.5 shrink-0"></i>
-            <span>KPI PC</span>
-          </button>
+          <div>
+            <button type="button" id="btnToggleKpiProdMenu" aria-expanded="false" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-left text-blue-100 hover:bg-white/10 hover:text-white transition">
+              <span class="flex items-center gap-2">
+                <i data-lucide="factory" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>KPI Produksi</span>
+              </span>
+              <i id="kpiProdMenuChevron" data-lucide="chevron-down" class="w-3.5 h-3.5 text-blue-200 transition-transform duration-200"></i>
+            </button>
+            <div id="kpiProdSubMenu" class="hidden mt-1 ml-3 pl-3 border-l border-blue-300/30 space-y-1">
+              <button data-tab="kpileader" class="nav-tab tab-inactive w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition">
+                <i data-lucide="award" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>KPI Leader</span>
+              </button>
+              <button data-tab="kpipic" class="nav-tab tab-inactive w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition">
+                <i data-lucide="user-check" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>KPI PIC</span>
+              </button>
+              <button data-tab="kpipc" class="nav-tab tab-inactive w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition">
+                <i data-lucide="clipboard-list" class="w-3.5 h-3.5 shrink-0"></i>
+                <span>KPI PC</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
       <button data-tab="hpp" class="nav-tab tab-inactive w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium text-left transition">
@@ -1232,36 +1243,37 @@
 
     <!-- ============== PERFORMA PIC ============== -->
     <section id="view-perfpic" class="hidden space-y-5">
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-              <i data-lucide="users" class="w-5 h-5 text-blue-800"></i>
-              <span>Performa PIC Job Order</span>
-            </h2>
-            <p class="text-xs text-slate-500 mt-1">
-              Rekap total JO yang di-handle, ketepatan waktu produksi, dan QC Rate masing-masing PIC (dasar KPI Bulanan &amp; Tahunan).
-            </p>
-          </div>
+          <div id="perfPicTabsBar" class="inline-flex flex-wrap items-center gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200"></div>
           <div class="flex flex-wrap items-center gap-2">
-            <select id="perfPicMode" class="px-3 py-1.5 text-xs font-semibold text-blue-950 bg-blue-50 border border-blue-200 rounded-lg focus:outline-none">
+            <select id="perfPicMode" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none">
               <option value="bulanan">Periode Bulanan</option>
               <option value="kuartal">Periode Kuartal</option>
               <option value="tahunan">Periode Tahunan</option>
             </select>
-            <select id="perfPicQuarter" class="hidden px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg focus:outline-none">
+            <select id="perfPicQuarter" class="hidden px-2.5 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none">
               <option value="q1">Q1 (Jan–Mar)</option>
               <option value="q2">Q2 (Apr–Jun)</option>
               <option value="q3">Q3 (Jul–Sep)</option>
               <option value="q4">Q4 (Okt–Des)</option>
             </select>
-            <select id="perfPicMonth" class="px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg focus:outline-none"></select>
-            <select id="perfPicYear" class="px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-300 rounded-lg focus:outline-none"></select>
-            <button type="button" id="btnExportPerfPicCsv" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition">
+            <select id="perfPicMonth" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none"></select>
+            <select id="perfPicYear" class="px-2.5 py-1.5 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-none"></select>
+            <button type="button" id="btnExportPerfPicCsv" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-blue-900 hover:bg-blue-800 shadow-sm transition">
               <i data-lucide="download" class="w-3.5 h-3.5"></i>
               <span>Ekspor CSV</span>
             </button>
           </div>
+        </div>
+        <div class="border-t border-slate-100 pt-3">
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <i data-lucide="users" class="w-5 h-5 text-sky-600"></i>
+            <span id="perfPicHeaderTitle">Performa PIC — Semua PIC</span>
+          </h2>
+          <p class="text-xs text-slate-500 mt-1">
+            Rekap total JO yang di-handle, ketepatan waktu produksi, QC Rate, serta proyeksi JO masuk masing-masing PIC (dasar KPI Bulanan &amp; Tahunan).
+          </p>
         </div>
       </div>
 
@@ -1270,6 +1282,9 @@
 
       <!-- Kartu Masing-masing PIC -->
       <div id="perfPicCardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+      <!-- Proyeksi & Basis KPI JO untuk PIC yang Dipilih -->
+      <div id="perfPicSelectedDetail" class="hidden"></div>
 
       <!-- Tabel Perbandingan PIC -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -2531,7 +2546,13 @@
         const kpiChev = document.getElementById('kpiMenuChevron');
         if (kpiSub) kpiSub.classList.remove('hidden');
         if (kpiBtn) kpiBtn.setAttribute('aria-expanded', 'true');
-        if (kpiChev) kpiChev.classList.remove('rotate-180');
+        if (kpiChev) kpiChev.classList.add('rotate-180');
+        const kpiProdSub = document.getElementById('kpiProdSubMenu');
+        const kpiProdBtn = document.getElementById('btnToggleKpiProdMenu');
+        const kpiProdChev = document.getElementById('kpiProdMenuChevron');
+        if (kpiProdSub) kpiProdSub.classList.remove('hidden');
+        if (kpiProdBtn) kpiProdBtn.setAttribute('aria-expanded', 'true');
+        if (kpiProdChev) kpiProdChev.classList.add('rotate-180');
       }
       if (typeof closeSidebarDrawer === 'function') closeSidebarDrawer();
       renderCurrentTab();
@@ -3454,11 +3475,21 @@
             </div>
             <div id="joMixedSummary" class="hidden p-2.5 rounded-lg bg-white border border-blue-200 text-[11px] text-blue-950 flex flex-wrap items-center justify-between gap-2"></div>
           </div>
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div><label class="block text-xs font-medium text-slate-600 mb-1">Tanggal Closing</label><input name="startDate" type="date" required value="${jo ? jo.startDate : defStart}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
             <div><label class="block text-xs font-medium text-slate-600 mb-1">Date Line Produksi</label><input name="deadlineProduksi" type="date" required value="${jo ? (jo.deadlineProduksi || jo.deadline) : defDlProd}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
             <div><label class="block text-xs font-medium text-slate-600 mb-1">Date Line Delivery</label><input name="deadlineDelivery" type="date" required value="${jo ? (jo.deadlineDelivery || jo.deadline) : defDlDeliv}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
           </div>
+          ${jo && isAdminRole() ? `
+          <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
+            <p class="text-[11px] font-bold text-amber-950">Tanggal Aktual (Khusus Admin)</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label class="block text-xs font-medium text-amber-900 mb-1">Aktual Selesai Produksi</label><input name="actualFinish" type="date" value="${jo.actualFinish || ''}" class="w-full px-3 py-2 bg-white border border-amber-300 rounded-lg text-sm" /></div>
+              <div><label class="block text-xs font-medium text-amber-900 mb-1">Aktual Siap Delivery</label><input name="actualDelivery" type="date" value="${jo.actualDelivery || ''}" class="w-full px-3 py-2 bg-white border border-amber-300 rounded-lg text-sm" /></div>
+            </div>
+            <p class="text-[10px] text-amber-800">Aktual Selesai Produksi otomatis terbit saat ada barang Lolos QC, dan dapat diedit manual oleh Admin.</p>
+          </div>
+          ` : ''}
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
             <p class="text-[11px] font-bold text-slate-700">Pengiriman <span class="font-normal text-slate-400">(opsional — bisa diisi di akhir)</span></p>
             <div>
@@ -3739,9 +3770,13 @@
           deadlineProduksi: fd.get('deadlineProduksi'),
           deadlineDelivery: fd.get('deadlineDelivery'),
           deadline: fd.get('deadlineDelivery'),
-          actualFinish: jo ? (jo.actualFinish || '') : '',
-          actualDelivery: jo ? (jo.actualDelivery || '') : '',
-          onTimeDelivery: jo && jo.actualDelivery ? (jo.actualDelivery <= fd.get('deadlineDelivery')) : false,
+          actualFinish: (jo && isAdminRole() && fd.has('actualFinish')) ? String(fd.get('actualFinish') || '').trim() : (jo ? (jo.actualFinish || '') : ''),
+          actualDelivery: (jo && isAdminRole() && fd.has('actualDelivery')) ? String(fd.get('actualDelivery') || '').trim() : (jo ? (jo.actualDelivery || '') : ''),
+          onTimeDelivery: (() => {
+            const actDel = (jo && isAdminRole() && fd.has('actualDelivery')) ? String(fd.get('actualDelivery') || '').trim() : (jo ? (jo.actualDelivery || '') : '');
+            const dlDel = String(fd.get('deadlineDelivery') || '').trim();
+            return !!(actDel && dlDel && actDel <= dlDel);
+          })(),
           invoiceValidated: jo ? !!jo.invoiceValidated : false,
           processStage: fd.get('processStage'),
           joCategory: normalizeJoCategory(fd.get('joCategory')),
@@ -4264,6 +4299,10 @@
           jo.fgUnfinished = Math.max(0, nextPass - jo.fgReady);
           if (fromRej > 0) jo.qcPassFromReject = (Number(jo.qcPassFromReject) || 0) + fromRej;
           jo.qcReject = Math.max(0, curRej + rejAdd - fromRej);
+        }
+        // Otomatis terbitkan Tanggal Aktual Selesai Produksi saat pertama kali ada barang Lolos QC
+        if ((uAdd > 0 || fromRej > 0 || (Number(jo.qcPass) || 0) > 0) && !jo.actualFinish) {
+          jo.actualFinish = inputDate;
         }
         const curQtyOrd = Number(jo.qty) || 0;
         const reachedOrder = curQtyOrd > 0 && ((Number(jo.fgReady) || 0) >= curQtyOrd || (Number(jo.qcPass) || 0) >= curQtyOrd);
@@ -9860,6 +9899,17 @@
       return { setQty, pcsQty, aksQty, total: setQty + pcsQty + aksQty };
     }
 
+    // Acuan bulan KPI On-Time: berdasarkan bulan selesai (actualFinish jika ada, selain itu dateline selesai)
+    function getJoKpiYearMonth(j) {
+      if (!j) return null;
+      const dStr = String(j.actualFinish || j.deadlineProduksi || j.deadlineDelivery || j.deadline || j.startDate || '');
+      if (dStr.length < 7) return null;
+      const y = Number(dStr.slice(0, 4));
+      const m = Number(dStr.slice(5, 7)) - 1;
+      if (isNaN(y) || isNaN(m) || m < 0 || m > 11) return null;
+      return { y, m };
+    }
+
     function computeOnTimeProdStatsForJos(jos) {
       const total = (jos || []).length;
       const onTime = (jos || []).filter(j => {
@@ -9882,11 +9932,7 @@
       const periodLabel = getPeriodFilterLabel(mVal, yVal);
       if (badgeEl) badgeEl.textContent = `Cut-off: ${periodLabel}`;
 
-      const getJoYm = (j) => {
-        const dStr = String(j.startDate || j.deadlineDelivery || j.deadline || '');
-        if (dStr.length < 7) return null;
-        return { y: Number(dStr.slice(0, 4)), m: Number(dStr.slice(5, 7)) - 1 };
-      };
+      const getJoYm = (j) => getJoKpiYearMonth(j);
       const periodJos = (data.jobOrders || []).filter(j => {
         const ym = getJoYm(j);
         if (!ym) return false;
@@ -9901,7 +9947,7 @@
       const actualQty = qtyBr.total;
       const outputPct = targetQty > 0 ? (actualQty / targetQty) * 100 : null;
 
-      // 2. Ketepatan Waktu Produksi (bobot 30%, target 60%)
+      // 2. Ketepatan Waktu Produksi (bobot 30%, target 90%)
       const ot = computeOnTimeProdStatsForJos(periodJos);
       const otScore = ot.pct !== null ? Math.min(100, (ot.pct / 90) * 100) : null;
 
@@ -10368,11 +10414,7 @@
       }
 
       const picJosAll = (data.jobOrders || []).filter(j => normalizePicName(j.pic) === picName);
-      const getJoYearMonth = (j) => {
-        const dStr = String(j.startDate || j.deadlineDelivery || j.deadline || '');
-        if (dStr.length < 7) return null;
-        return { y: Number(dStr.slice(0, 4)), m: Number(dStr.slice(5, 7)) - 1 };
-      };
+      const getJoYearMonth = (j) => getJoKpiYearMonth(j);
       const matchPeriodJo = (j) => {
         const ym = getJoYearMonth(j);
         if (!ym) return false;
@@ -12698,13 +12740,11 @@
       if (qSel) qSel.classList.toggle('hidden', mode !== 'kuartal');
 
       const jos = (data.jobOrders || []).filter(j => {
-        const dtStr = j.startDate || j.deadlineProduksi || j.deadline || '';
-        if (!dtStr) return false;
-        const d = new Date(dtStr + 'T00:00:00');
-        if (isNaN(d.getTime())) return false;
-        if (d.getFullYear() !== year) return false;
-        if (mode === 'bulanan' && d.getMonth() !== monthIdx) return false;
-        if (mode === 'kuartal' && !matchPeriodFilterValue(d.getMonth(), qVal)) return false;
+        const ym = getJoKpiYearMonth(j);
+        if (!ym) return false;
+        if (ym.y !== year) return false;
+        if (mode === 'bulanan' && ym.m !== monthIdx) return false;
+        if (mode === 'kuartal' && !matchPeriodFilterValue(ym.m, qVal)) return false;
         return true;
       });
       const periodLabel = mode === 'bulanan'
@@ -12741,8 +12781,7 @@
           if (j.actualFinish) {
             finished++;
             if (dl && j.actualFinish <= dl) onTime++;
-            else if (dl) late++;
-            else onTime++;
+            else late++;
           } else {
             pending++;
           }
@@ -12772,9 +12811,39 @@
       });
     }
 
+    let activePerfPicTab = 'all';
+    let activePerfPicJoMode = 'masuk';
+
+    function selectPerfPicTab(picName) {
+      activePerfPicTab = picName || 'all';
+      renderPerfPicDashboard();
+    }
+
+    function setPerfPicJoMode(m) {
+      activePerfPicJoMode = m === 'kpi' ? 'kpi' : 'masuk';
+      renderPerfPicDashboard();
+    }
+
     function renderPerfPicDashboard() {
-      const { jos, periodLabel } = getPerfPicFilteredJos();
-      const stats = computePicStats(jos);
+      const { jos, mode, monthIdx, year, periodLabel } = getPerfPicFilteredJos();
+      const qVal = document.getElementById('perfPicQuarter')?.value || 'q1';
+      const allStats = computePicStats(jos);
+      const validNames = new Set(allStats.map(s => s.name));
+      if (activePerfPicTab !== 'all' && !validNames.has(activePerfPicTab)) activePerfPicTab = 'all';
+      const stats = activePerfPicTab === 'all' ? allStats : allStats.filter(s => s.name === activePerfPicTab);
+
+      const safeTab = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      const safeTabJs = s => safeTab(String(s || '').replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
+      const hdrTitle = document.getElementById('perfPicHeaderTitle');
+      if (hdrTitle) hdrTitle.textContent = activePerfPicTab === 'all' ? 'Performa PIC — Semua PIC' : `Performa PIC — ${activePerfPicTab}`;
+      const tabsBar = document.getElementById('perfPicTabsBar');
+      if (tabsBar) {
+        const pillBtn = (val, label) => {
+          const isAct = activePerfPicTab === val;
+          return `<button type="button" data-perf-pic-tab="${safeTab(val)}" onclick="selectPerfPicTab('${safeTabJs(val)}')" class="px-4 py-1.5 rounded-lg text-xs font-bold transition ${isAct ? 'bg-blue-900 text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900'}">${safeTab(label)}</button>`;
+        };
+        tabsBar.innerHTML = pillBtn('all', 'Semua PIC') + allStats.map(s => pillBtn(s.name, s.name)).join('');
+      }
       const isAdmin = isAdminRole();
       const badge = document.getElementById('perfPicPeriodBadge');
       if (badge) badge.textContent = periodLabel;
@@ -12907,38 +12976,258 @@
           `;
         }).join('');
       }
+      const detailEl = document.getElementById('perfPicSelectedDetail');
+      if (detailEl) {
+        if (activePerfPicTab === 'all') {
+          detailEl.classList.add('hidden');
+          detailEl.innerHTML = '';
+        } else {
+          const picName = activePerfPicTab;
+          const picAllJos = (data.jobOrders || []).filter(j => normalizePicName(j.pic) === picName);
+          const masukJos = picAllJos.filter(j => {
+            const dtStr = String(j.startDate || '');
+            if (dtStr.length < 7) return false;
+            const y = Number(dtStr.slice(0, 4));
+            const m = Number(dtStr.slice(5, 7)) - 1;
+            if (isNaN(y) || isNaN(m) || y !== year) return false;
+            if (mode === 'bulanan' && m !== monthIdx) return false;
+            if (mode === 'kuartal' && !matchPeriodFilterValue(m, qVal)) return false;
+            return true;
+          }).sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')));
+          const kpiJos = jos.filter(j => normalizePicName(j.pic) === picName);
+          const masukQty = masukJos.reduce((sum, j) => sum + (Number(j.qty) || 0), 0);
+          const kpiQty = kpiJos.reduce((sum, j) => sum + (Number(j.qty) || 0), 0);
+          const isMasuk = activePerfPicJoMode !== 'kpi';
+
+          const masukGroups = {};
+          masukJos.forEach(j => {
+            const ym = String(j.startDate || '').slice(0, 7);
+            if (!masukGroups[ym]) masukGroups[ym] = [];
+            masukGroups[ym].push(j);
+          });
+          const masukKeys = Object.keys(masukGroups).sort();
+
+          const renderJoBadge = j => {
+            const dl = j.deadlineProduksi || j.deadline || '';
+            if (j.actualFinish) {
+              return (dl && j.actualFinish <= dl)
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Tepat Waktu</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Terlambat</span>';
+            }
+            return '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Berjalan</span>';
+          };
+
+          const masukHtml = !masukJos.length
+            ? `<p class="py-8 text-center text-xs text-slate-500">Tidak ada JO yang <strong>masuk</strong> untuk <strong>${safe(picName)}</strong> pada periode ${safe(periodLabel)}.</p>`
+            : `<div class="space-y-3">
+                 ${masukKeys.map(ym => {
+                   const gList = masukGroups[ym];
+                   const gQty = gList.reduce((sum, j) => sum + (Number(j.qty) || 0), 0);
+                   const gLabel = (MONTHS_ID[Number(ym.slice(5, 7)) - 1] || ym) + ' ' + ym.slice(0, 4);
+                   return `
+                     <div class="border border-slate-200 rounded-xl overflow-hidden">
+                       <div class="px-3.5 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                         <span class="text-xs font-extrabold text-slate-800">${safe(gLabel)}</span>
+                         <span class="text-[11px] font-bold text-blue-900">${gList.length} JO &bull; ${gQty.toLocaleString('id-ID')} pcs</span>
+                       </div>
+                       <div class="divide-y divide-slate-100">
+                         ${gList.map(j => {
+                           const dl = j.deadlineProduksi || j.deadline || '';
+                           const proc = j.processStage || 'Briefing JO';
+                           return `<div class="p-3 flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50">
+                             <div class="min-w-0">
+                               <div class="flex flex-wrap items-center gap-1.5">
+                                 <button type="button" onclick="openJoDetailModal('${safeJs(j.id)}')" class="text-xs font-bold text-blue-700 hover:underline">${safe(j.id)}</button>
+                                 <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${processBadgeClass(proc)}">${safe(proc)}</span>
+                               </div>
+                               <p class="text-[11px] text-slate-700 font-medium mt-0.5">${safe(j.client)} &bull; <strong>${Number(j.qty || 0).toLocaleString('id-ID')} pcs</strong></p>
+                               <p class="text-[10px] text-slate-400 mt-0.5">Masuk: ${j.startDate ? formatDateID(j.startDate) : '-'} &bull; DL Prod: ${dl ? formatDateID(dl) : '-'}${j.actualFinish ? ` &bull; Akt: ${formatDateID(j.actualFinish)}` : ''}</p>
+                             </div>
+                             <div class="shrink-0">${renderJoBadge(j)}</div>
+                           </div>`;
+                         }).join('')}
+                       </div>
+                     </div>`;
+                 }).join('')}
+               </div>`;
+
+          const kpiHtml = !kpiJos.length
+            ? `<p class="py-8 text-center text-xs text-slate-500">Tidak ada JO untuk <strong>${safe(picName)}</strong> pada basis KPI bulan selesai periode ${safe(periodLabel)}.</p>`
+            : `<div class="border border-slate-200 rounded-xl divide-y divide-slate-100 overflow-hidden">
+                 ${kpiJos.map(j => {
+                   const dl = j.deadlineProduksi || j.deadline || '';
+                   return `<div class="p-3 flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50">
+                     <div class="min-w-0">
+                       <button type="button" onclick="openJoDetailModal('${safeJs(j.id)}')" class="text-xs font-bold text-blue-700 hover:underline">${safe(j.id)}</button>
+                       <p class="text-[11px] text-slate-700 font-medium">${safe(j.client)} &bull; <strong>${Number(j.qty || 0).toLocaleString('id-ID')} pcs</strong></p>
+                       <p class="text-[10px] text-slate-400 mt-0.5">Masuk: ${j.startDate ? formatDateID(j.startDate) : '-'} &bull; DL Prod: ${dl ? formatDateID(dl) : '-'}${j.actualFinish ? ` &bull; Akt: ${formatDateID(j.actualFinish)}` : ''}</p>
+                     </div>
+                     <div class="shrink-0">${renderJoBadge(j)}</div>
+                   </div>`;
+                 }).join('')}
+               </div>`;
+
+          detailEl.classList.remove('hidden');
+          detailEl.innerHTML = `
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Daftar Job Order — ${safe(picName)}</h3>
+                  <p class="text-[11px] text-slate-500">${isMasuk ? `Proyeksi berdasarkan bulan masuk: ${masukJos.length} JO (${masukQty.toLocaleString('id-ID')} pcs)` : `Basis KPI bulan selesai: ${kpiJos.length} JO (${kpiQty.toLocaleString('id-ID')} pcs)`}</p>
+                </div>
+                <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
+                  <button type="button" onclick="setPerfPicJoMode('masuk')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${isMasuk ? 'bg-blue-900 text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900'}">JO Masuk / Proyeksi (${masukJos.length})</button>
+                  <button type="button" onclick="setPerfPicJoMode('kpi')" class="px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${!isMasuk ? 'bg-blue-900 text-white shadow-sm' : 'text-slate-600 hover:bg-white hover:text-slate-900'}">Basis KPI (${kpiJos.length})</button>
+                </div>
+              </div>
+              ${isMasuk ? masukHtml : kpiHtml}
+            </div>`;
+        }
+      }
+
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
-    function openPicJoListModal(picName) {
-      const { jos, periodLabel } = getPerfPicFilteredJos();
-      const picJos = jos.filter(j => normalizePicName(j.pic) === picName);
+    function openPicJoListModal(picName, defaultTab = 'masuk') {
+      const { jos: kpiJosAll, mode, monthIdx, year, periodLabel } = getPerfPicFilteredJos();
+      const qVal = document.getElementById('perfPicQuarter')?.value || 'q1';
       const safe = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
       const safeJs = s => safe(String(s || '').replace(/\\/g,'\\\\').replace(/'/g,"\\'"));
-      const body = !picJos.length
-        ? `<p class="py-8 text-center text-xs text-slate-500">Tidak ada Job Order untuk <strong>${safe(picName)}</strong> pada periode ${safe(periodLabel)}.</p>`
-        : `<div class="max-h-[60vh] overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
-             ${picJos.map(j => {
-               const dl = j.deadlineProduksi || j.deadline || '';
-               let stBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Berjalan</span>';
-               if (j.actualFinish) {
-                 stBadge = (dl && j.actualFinish <= dl)
-                   ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Tepat Waktu</span>'
-                   : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Terlambat</span>';
-               }
-               return `<div class="p-3 flex items-center justify-between gap-3 hover:bg-slate-50">
-                 <div>
-                   <button type="button" onclick="openJoDetailModal('${safeJs(j.id)}')" class="text-xs font-bold text-blue-700 hover:underline">${safe(j.id)}</button>
-                   <p class="text-[11px] text-slate-600">${safe(j.client)} &bull; ${Number(j.qty || 0).toLocaleString('id-ID')} pcs</p>
-                 </div>
-                 <div class="text-right">
-                   ${stBadge}
-                   <p class="text-[10px] text-slate-400 mt-0.5">DL: ${dl ? formatDateID(dl) : '-'}</p>
-                 </div>
-               </div>`;
-             }).join('')}
+
+      // Tab 1: Proyeksi JO berdasarkan Tanggal Masuk (startDate)
+      const picAllJos = (data.jobOrders || []).filter(j => normalizePicName(j.pic) === picName);
+      const masukJos = picAllJos.filter(j => {
+        const dtStr = String(j.startDate || '');
+        if (dtStr.length < 7) return false;
+        const y = Number(dtStr.slice(0, 4));
+        const m = Number(dtStr.slice(5, 7)) - 1;
+        if (isNaN(y) || isNaN(m) || y !== year) return false;
+        if (mode === 'bulanan' && m !== monthIdx) return false;
+        if (mode === 'kuartal' && !matchPeriodFilterValue(m, qVal)) return false;
+        return true;
+      }).sort((a, b) => String(a.startDate || '').localeCompare(String(b.startDate || '')));
+
+      const masukTotalQty = masukJos.reduce((sum, j) => sum + (Number(j.qty) || 0), 0);
+      const masukGroups = {};
+      masukJos.forEach(j => {
+        const ym = String(j.startDate || '').slice(0, 7);
+        if (!masukGroups[ym]) masukGroups[ym] = [];
+        masukGroups[ym].push(j);
+      });
+      const masukGroupKeys = Object.keys(masukGroups).sort();
+
+      const masukHtml = !masukJos.length
+        ? `<p class="py-8 text-center text-xs text-slate-500">Tidak ada Job Order yang <strong>masuk</strong> untuk <strong>${safe(picName)}</strong> pada periode ${safe(periodLabel)}.</p>`
+        : `<div class="space-y-3">
+             <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-blue-50 border border-blue-200 text-xs">
+               <span class="font-semibold text-blue-950">Proyeksi JO Masuk — ${safe(periodLabel)}</span>
+               <span class="font-extrabold text-blue-900">${masukJos.length} JO &bull; ${masukTotalQty.toLocaleString('id-ID')} pcs</span>
+             </div>
+             <div class="max-h-[55vh] overflow-y-auto overscroll-contain space-y-3 pr-1">
+               ${masukGroupKeys.map(ym => {
+                 const gList = masukGroups[ym];
+                 const gQty = gList.reduce((sum, j) => sum + (Number(j.qty) || 0), 0);
+                 const yNum = Number(ym.slice(0, 4));
+                 const mNum = Number(ym.slice(5, 7)) - 1;
+                 const gLabel = (MONTHS_ID[mNum] ? MONTHS_ID[mNum] : ym) + ' ' + (yNum || '');
+                 return `
+                   <div class="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                     <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
+                       <span class="text-xs font-extrabold text-slate-800">${safe(gLabel)}</span>
+                       <span class="text-[11px] font-bold text-blue-900">${gList.length} JO &bull; ${gQty.toLocaleString('id-ID')} pcs</span>
+                     </div>
+                     <div class="divide-y divide-slate-100">
+                       ${gList.map(j => {
+                         const dl = j.deadlineProduksi || j.deadline || '';
+                         const proc = j.processStage || 'Briefing JO';
+                         let stBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Berjalan</span>';
+                         if (j.actualFinish) {
+                           stBadge = (dl && j.actualFinish <= dl)
+                             ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Tepat Waktu</span>'
+                             : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Terlambat</span>';
+                         }
+                         return `<div class="p-3 flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50">
+                           <div class="min-w-0">
+                             <div class="flex flex-wrap items-center gap-1.5">
+                               <button type="button" onclick="openJoDetailModal('${safeJs(j.id)}')" class="text-xs font-bold text-blue-700 hover:underline">${safe(j.id)}</button>
+                               <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${processBadgeClass(proc)}">${safe(proc)}</span>
+                             </div>
+                             <p class="text-[11px] text-slate-700 font-medium mt-0.5">${safe(j.client)} &bull; <strong>${Number(j.qty || 0).toLocaleString('id-ID')} pcs</strong></p>
+                             <p class="text-[10px] text-slate-400 mt-0.5">Masuk: ${j.startDate ? formatDateID(j.startDate) : '-'} &bull; DL Prod: ${dl ? formatDateID(dl) : '-'}${j.actualFinish ? ` &bull; Akt: ${formatDateID(j.actualFinish)}` : ''}</p>
+                           </div>
+                           <div class="shrink-0">${stBadge}</div>
+                         </div>`;
+                       }).join('')}
+                     </div>
+                   </div>
+                 `;
+               }).join('')}
+             </div>
            </div>`;
-      openModal(`Daftar JO — ${picName} (${periodLabel})`, body);
+
+      // Tab 2: Basis KPI (Bulan Selesai / actualFinish atau DL)
+      const kpiJos = kpiJosAll.filter(j => normalizePicName(j.pic) === picName);
+      const kpiTotalQty = kpiJos.reduce((sum, j) => sum + (Number(j.qty) || 0), 0);
+      const kpiHtml = !kpiJos.length
+        ? `<p class="py-8 text-center text-xs text-slate-500">Tidak ada Job Order untuk <strong>${safe(picName)}</strong> pada basis KPI bulan selesai periode ${safe(periodLabel)}.</p>`
+        : `<div class="space-y-3">
+             <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+               <span class="font-semibold text-emerald-950">Basis Perhitungan KPI (Bulan Selesai) — ${safe(periodLabel)}</span>
+               <span class="font-extrabold text-emerald-900">${kpiJos.length} JO &bull; ${kpiTotalQty.toLocaleString('id-ID')} pcs</span>
+             </div>
+             <div class="max-h-[55vh] overflow-y-auto overscroll-contain divide-y divide-slate-100 border border-slate-200 rounded-xl bg-white">
+               ${kpiJos.map(j => {
+                 const dl = j.deadlineProduksi || j.deadline || '';
+                 let stBadge = '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">Berjalan</span>';
+                 if (j.actualFinish) {
+                   stBadge = (dl && j.actualFinish <= dl)
+                     ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Tepat Waktu</span>'
+                     : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Terlambat</span>';
+                 }
+                 return `<div class="p-3 flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50">
+                   <div class="min-w-0">
+                     <button type="button" onclick="openJoDetailModal('${safeJs(j.id)}')" class="text-xs font-bold text-blue-700 hover:underline">${safe(j.id)}</button>
+                     <p class="text-[11px] text-slate-700 font-medium">${safe(j.client)} &bull; <strong>${Number(j.qty || 0).toLocaleString('id-ID')} pcs</strong></p>
+                     <p class="text-[10px] text-slate-400 mt-0.5">Masuk: ${j.startDate ? formatDateID(j.startDate) : '-'} &bull; DL Prod: ${dl ? formatDateID(dl) : '-'}${j.actualFinish ? ` &bull; Akt: ${formatDateID(j.actualFinish)}` : ''}</p>
+                   </div>
+                   <div class="shrink-0">${stBadge}</div>
+                 </div>`;
+               }).join('')}
+             </div>
+           </div>`;
+
+      const isMasuk = defaultTab !== 'kpi';
+      openModal(`Detail JO PIC — ${picName} (${periodLabel})`, `
+        <div class="space-y-3">
+          <div class="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
+            <button type="button" data-pic-tab="masuk" class="pic-modal-tab flex-1 px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${isMasuk ? 'bg-white text-blue-950 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+              JO Masuk / Proyeksi <span class="ml-1 px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[10px]">${masukJos.length}</span>
+            </button>
+            <button type="button" data-pic-tab="kpi" class="pic-modal-tab flex-1 px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${!isMasuk ? 'bg-white text-emerald-950 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+              Basis KPI (Bln Selesai) <span class="ml-1 px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px]">${kpiJos.length}</span>
+            </button>
+          </div>
+          <div id="picTabMasuk" class="${isMasuk ? '' : 'hidden'}">${masukHtml}</div>
+          <div id="picTabKpi" class="${!isMasuk ? '' : 'hidden'}">${kpiHtml}</div>
+        </div>
+      `, { size: 'xl' });
+
+      document.querySelectorAll('.pic-modal-tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = btn.dataset.picTab;
+          const showMasuk = t === 'masuk';
+          document.getElementById('picTabMasuk')?.classList.toggle('hidden', !showMasuk);
+          document.getElementById('picTabKpi')?.classList.toggle('hidden', showMasuk);
+          document.querySelectorAll('.pic-modal-tab').forEach(b => {
+            const active = b.dataset.picTab === t;
+            b.classList.toggle('bg-white', active);
+            b.classList.toggle('shadow-sm', active);
+            b.classList.toggle('text-blue-950', active && t === 'masuk');
+            b.classList.toggle('text-emerald-950', active && t === 'kpi');
+            b.classList.toggle('text-slate-600', !active);
+          });
+        });
+      });
     }
 
     function exportPerfPicCsv() {
@@ -13000,7 +13289,17 @@
       btnToggleKpiMenu.addEventListener('click', () => {
         const isHidden = kpiSubMenu.classList.toggle('hidden');
         btnToggleKpiMenu.setAttribute('aria-expanded', String(!isHidden));
-        
+        if (kpiMenuChevron) kpiMenuChevron.classList.toggle('rotate-180', !isHidden);
+      });
+    }
+    const btnToggleKpiProdMenu = document.getElementById('btnToggleKpiProdMenu');
+    const kpiProdSubMenu = document.getElementById('kpiProdSubMenu');
+    const kpiProdMenuChevron = document.getElementById('kpiProdMenuChevron');
+    if (btnToggleKpiProdMenu && kpiProdSubMenu) {
+      btnToggleKpiProdMenu.addEventListener('click', () => {
+        const isHidden = kpiProdSubMenu.classList.toggle('hidden');
+        btnToggleKpiProdMenu.setAttribute('aria-expanded', String(!isHidden));
+        if (kpiProdMenuChevron) kpiProdMenuChevron.classList.toggle('rotate-180', !isHidden);
       });
     }
 
