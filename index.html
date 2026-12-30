@@ -703,12 +703,12 @@
                 <th class="py-3 px-4">Tanggal</th>
                 <th class="py-3 px-4">Daftar Barang &amp; Qty</th>
                 <th class="py-3 px-4">PIC / Pengaju</th>
-                <th class="py-3 px-4">Status</th>
                 <th class="py-3 px-4">Terbeli</th>
-                <th class="py-3 px-4">Validasi</th>
                 <th class="py-3 px-4">Foto Nota</th>
+                <th class="py-3 px-4">Status</th>
+                <th id="pcShopValTh" class="py-3 px-4">Validasi</th>
                 <th class="py-3 px-4">Catatan</th>
-                <th class="py-3 px-4 text-right">Aksi</th>
+                <th id="pcShopActTh" class="py-3 px-4 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody id="pcShopTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
@@ -1526,6 +1526,7 @@
       fgLogs: [],
       qcLogs: [],
       dailyProcesses: {},
+      dailyProductProcesses: {},
       materials: [],
       materialLogs: [],
       kasBesarStart: 0,
@@ -1649,6 +1650,7 @@
         fgLogs: Array.isArray(obj.fgLogs) ? obj.fgLogs : [],
         qcLogs: Array.isArray(obj.qcLogs) ? obj.qcLogs : [],
         dailyProcesses: (obj.dailyProcesses && typeof obj.dailyProcesses === 'object') ? obj.dailyProcesses : {},
+        dailyProductProcesses: (obj.dailyProductProcesses && typeof obj.dailyProductProcesses === 'object') ? obj.dailyProductProcesses : {},
         materials: Array.isArray(obj.materials) ? obj.materials : [],
         materialLogs: Array.isArray(obj.materialLogs) ? obj.materialLogs : [],
         kasBesarStart: Number(obj.kasBesarStart) || 0,
@@ -2909,10 +2911,17 @@
                     ? ` <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-bold">Aksesories</span>`
                     : ` <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[9px] font-bold">Satuan</span>`)
               : '';
+            const latestP = (typeof getLatestProductProcess === 'function') ? getLatestProductProcess(jo.id, c.name) : null;
+            const pStage = latestP ? latestP.stage : (jo.processStage || 'Belum Update');
+            const pDate = latestP ? formatDateID(latestP.date) : '';
+            const pBadge = latestP
+              ? `<span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${processBadgeClass(pStage)}">${escJoAttr(pStage)}</span>${pDate ? `<span class="block text-[9px] text-slate-400 mt-0.5">${pDate}</span>` : ''}`
+              : `<span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">${escJoAttr(pStage)}</span>`;
             return `
               <tr class="border-t border-slate-100">
                 <td class="py-1.5 px-2 text-slate-500">${idx + 1}</td>
                 <td class="py-1.5 px-2 font-semibold text-slate-900">${escJoAttr(c.name)}${itemBadge}</td>
+                <td class="py-1.5 px-2 whitespace-nowrap">${pBadge}</td>
                 <td class="py-1.5 px-2 text-right font-medium text-slate-700">${target.toLocaleString('id-ID')}</td>
                 <td class="py-1.5 px-2 text-right font-bold text-emerald-700">${c.fgEntered.toLocaleString('id-ID')}</td>
                 <td class="py-1.5 px-2 text-right font-bold ${c.qcReject > 0 ? 'text-rose-600' : 'text-slate-400'}">${c.qcReject.toLocaleString('id-ID')}</td>
@@ -2928,6 +2937,7 @@
               <tr class="border-t border-slate-100">
                 <td class="py-1.5 px-2 text-slate-500">1</td>
                 <td class="py-1.5 px-2 font-semibold text-slate-900">${jo.product || '-'}</td>
+                <td class="py-1.5 px-2 whitespace-nowrap"><span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${processBadgeClass(jo.processStage || 'Closing')}">${escJoAttr(jo.processStage || 'Closing')}</span></td>
                 <td class="py-1.5 px-2 text-right font-medium text-slate-700">${qtyOrd.toLocaleString('id-ID')}</td>
                 <td class="py-1.5 px-2 text-right font-bold text-emerald-700">${p.toLocaleString('id-ID')}</td>
                 <td class="py-1.5 px-2 text-right font-bold ${r > 0 ? 'text-rose-600' : 'text-slate-400'}">${r.toLocaleString('id-ID')}</td>
@@ -2947,6 +2957,7 @@
                 <tr class="bg-slate-50 text-slate-600 font-semibold">
                   <th class="py-1.5 px-2">#</th>
                   <th class="py-1.5 px-2">Produk</th>
+                  <th class="py-1.5 px-2">Proses Harian</th>
                   <th class="py-1.5 px-2 text-right">Qty</th>
                   <th class="py-1.5 px-2 text-right">Masuk Gudang</th>
                   <th class="py-1.5 px-2 text-right">Permak</th>
@@ -2986,8 +2997,98 @@
         : jo.status === 'Proses Produksi' ? 'bg-amber-100 text-amber-800'
         : jo.status === 'QC & Finishing' ? 'bg-purple-100 text-purple-700' : 'bg-slate-100 text-slate-700';
 
+      const prodComps = getJoComponents(jo);
+      const prodNameMap = new Map();
+      prodComps.forEach(c => prodNameMap.set(String(c.name || '').trim().toLowerCase(), c.name));
+      const prodHist = getJoProductDailyHistory(jo.id);
+      const prodLatestCards = prodComps.map(c => {
+        const latestP = getLatestProductProcess(jo.id, c.name);
+        const cntP = prodHist.filter(h => h.prodKey === String(c.name || '').trim().toLowerCase()).length;
+        const stName = latestP ? latestP.stage : (latestCal ? latestCal.stage : (jo.processStage || 'Closing'));
+        const dtLbl = latestP ? formatDateID(latestP.date) : (latestCal ? formatDateID(latestCal.date) + ' (JO)' : 'Belum diinput');
+        return `
+          <div class="p-2.5 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-bold text-slate-900 truncate">${escJoAttr(c.name)}</p>
+              <p class="text-[10px] text-slate-500">Update: ${dtLbl}${cntP > 0 ? ` • ${cntP} log` : ''}</p>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${processBadgeClass(stName)}">${escJoAttr(stName)}</span>
+          </div>
+        `;
+      }).join('');
+
+      const dailyTabCount = prodHist.length || calHistory.length;
+      const dailyTabContent = `
+        <div class="space-y-3">
+          ${prodComps.length > 0 ? `
+            <div class="space-y-2">
+              <p class="text-[11px] font-bold text-slate-800">Status Terakhir per Produk (${prodComps.length} Produk)</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${prodLatestCards}</div>
+            </div>
+          ` : ''}
+          <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
+            <div class="px-3 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <p class="text-[11px] font-bold text-slate-800">Riwayat Proses Harian${prodHist.length ? ' per Produk' : ' (Global JO)'}</p>
+              ${prodHist.length > 0 && prodComps.length > 1 ? `
+                <select id="joDetailProdHistFilter" class="px-2 py-1 border border-slate-300 rounded-lg text-[10px] font-semibold bg-white">
+                  <option value="">Semua Produk</option>
+                  ${prodComps.map(c => `<option value="${escJoAttr(String(c.name || '').trim().toLowerCase())}">${escJoAttr(c.name)}</option>`).join('')}
+                </select>
+              ` : ''}
+            </div>
+            <div id="joDetailProdHistTable" class="max-h-[280px] overflow-y-auto overscroll-contain">
+              ${prodHist.length > 0 ? `
+                <table class="w-full text-left text-[11px]">
+                  <thead class="bg-slate-50 text-slate-600 sticky top-0 border-b border-slate-200">
+                    <tr>
+                      <th class="py-1.5 px-3">Tanggal</th>
+                      <th class="py-1.5 px-3">Produk</th>
+                      <th class="py-1.5 px-3">Tahap Proses</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${prodHist.map(h => {
+                      const dispName = prodNameMap.get(h.prodKey) || h.prodKey;
+                      return `
+                        <tr data-prod-key="${escJoAttr(h.prodKey)}" class="hover:bg-slate-50">
+                          <td class="py-1.5 px-3 whitespace-nowrap font-semibold text-slate-700">${formatDateID(h.date)}</td>
+                          <td class="py-1.5 px-3 font-medium text-slate-900">${escJoAttr(dispName)}</td>
+                          <td class="py-1.5 px-3 whitespace-nowrap"><span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${processBadgeClass(h.stage)}">${escJoAttr(h.stage)}</span></td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              ` : calHistory.length > 0 ? `
+                <table class="w-full text-left text-[11px]">
+                  <thead class="bg-slate-50 text-slate-600 sticky top-0 border-b border-slate-200">
+                    <tr>
+                      <th class="py-1.5 px-3">Tanggal</th>
+                      <th class="py-1.5 px-3">Tahap Proses (Global JO)</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${calHistory.map(h => `
+                      <tr class="hover:bg-slate-50">
+                        <td class="py-1.5 px-3 whitespace-nowrap font-semibold text-slate-700">${formatDateID(h.date)}</td>
+                        <td class="py-1.5 px-3 whitespace-nowrap"><span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${processBadgeClass(h.stage)}">${escJoAttr(h.stage)}</span></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              ` : `<div class="p-6 text-center text-slate-500 text-xs">Belum ada riwayat proses harian yang diinput untuk JO ini.</div>`}
+            </div>
+          </div>
+        </div>
+      `;
+
       openModal(`Detail Job Order — ${jo.id}`, `
         <div class="space-y-3 text-xs">
+          <div class="flex items-center gap-1.5 p-1 rounded-xl bg-slate-100 border border-slate-200">
+            <button type="button" data-jod-tab="ringkasan" class="jod-tab-btn flex-1 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-white text-blue-950 shadow-sm transition">Ringkasan &amp; Produk</button>
+            <button type="button" data-jod-tab="proses" class="jod-tab-btn flex-1 px-3 py-1.5 rounded-lg text-[11px] font-bold text-slate-600 hover:text-slate-900 transition">Proses Harian <span class="ml-1 px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-900 text-[10px]">${dailyTabCount}</span></button>
+          </div>
+          <div id="jodPaneRingkasan" class="space-y-3">
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
             <div class="flex items-start justify-between gap-2">
               <div>
@@ -3004,19 +3105,6 @@
               <div><p class="text-[10px] text-slate-400">PIC JO</p><p class="font-semibold text-slate-800">${jo.pic || '-'}</p></div>
               <div><p class="text-[10px] text-slate-400">Mitra</p><p class="font-semibold text-slate-800">${jo.mitra || '-'}</p></div>
             </div>
-          </div>
-
-          <div class="p-3 rounded-xl bg-blue-50/70 border border-blue-200">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p class="text-[10px] font-semibold uppercase tracking-wide text-blue-800">Proses yang Sedang Berjalan</p>
-                <div class="flex flex-wrap items-center gap-2 mt-1">
-                  <span class="inline-flex px-2.5 py-0.5 text-xs font-bold rounded-full ${processBadgeClass(activeStage)}">${activeStage}</span>
-                  <span class="text-[11px] ${latestCal ? 'text-blue-700 font-medium' : 'text-slate-500'}">${stageSource}</span>
-                </div>
-              </div>
-            </div>
-            ${recentStepsHtml}
           </div>
 
           ${renderJoComponentsHtml(jo)}
@@ -3055,8 +3143,37 @@
           ${renderJoShipMetaHtml(jo, false)}
           ${(jo.shipPacking || jo.shipNote) ? `<div class="p-2.5 rounded-lg bg-blue-50/70 border border-blue-200 text-[11px] text-blue-950 space-y-0.5"><p class="font-bold">Catatan Pengiriman</p>${jo.shipPacking ? `<p>Packing: <strong>${escJoAttr(jo.shipPacking)}</strong></p>` : ''}${jo.shipNote ? `<p class="italic text-blue-800">${escJoAttr(jo.shipNote)}</p>` : ''}</div>` : ''}
           ${jo.qcNote ? `<p class="text-[11px] text-slate-500 px-1">Catatan QC: <em>${jo.qcNote}</em></p>` : ''}
+          </div>
+          <div id="jodPaneProses" class="hidden space-y-3">${dailyTabContent}</div>
         </div>
-      `);
+      `, { size: 'xl' });
+
+      const tabBtns = document.querySelectorAll('.jod-tab-btn');
+      const paneR = document.getElementById('jodPaneRingkasan');
+      const paneP = document.getElementById('jodPaneProses');
+      tabBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const isProses = btn.dataset.jodTab === 'proses';
+          if (paneR) paneR.classList.toggle('hidden', isProses);
+          if (paneP) paneP.classList.toggle('hidden', !isProses);
+          tabBtns.forEach(b => {
+            const active = b === btn;
+            b.classList.toggle('bg-white', active);
+            b.classList.toggle('text-blue-950', active);
+            b.classList.toggle('shadow-sm', active);
+            b.classList.toggle('text-slate-600', !active);
+          });
+        });
+      });
+      const histFilter = document.getElementById('joDetailProdHistFilter');
+      if (histFilter) {
+        histFilter.addEventListener('change', () => {
+          const val = histFilter.value;
+          document.querySelectorAll('#joDetailProdHistTable tbody tr[data-prod-key]').forEach(tr => {
+            tr.classList.toggle('hidden', !!val && tr.dataset.prodKey !== val);
+          });
+        });
+      }
     }
 
     // ============== 1. DATABASE JOB ORDER ==============
@@ -3683,6 +3800,17 @@
               }
             });
             data.dailyProcesses = newDaily;
+            const newDailyProd = {};
+            Object.entries(data.dailyProductProcesses || {}).forEach(([k, v]) => {
+              const parts = k.split('|');
+              if (parts.length >= 3 && parts[1] === editId) {
+                parts[1] = item.id;
+                newDailyProd[parts.join('|')] = v;
+              } else {
+                newDailyProd[k] = v;
+              }
+            });
+            data.dailyProductProcesses = newDailyProd;
           }
           if (auditMeta) {
             if (!Array.isArray(data.joAuditLogs)) data.joAuditLogs = [];
@@ -4782,6 +4910,39 @@
     }
 
     // ============== 3. KALENDER PRODUKSI 2027 (PROSES MANUAL & MILESTONE) ==============
+    function getProductDailyProcess(dateStr, joId, prodName) {
+      const store = data.dailyProductProcesses || {};
+      const key = `${dateStr}|${joId}|${String(prodName || '').trim().toLowerCase()}`;
+      return store[key] || '';
+    }
+
+    function getJoProductDailyHistory(joId) {
+      const store = data.dailyProductProcesses || {};
+      const prefix = `|${joId}|`;
+      const out = [];
+      Object.entries(store).forEach(([k, stage]) => {
+        if (!stage) return;
+        const p1 = k.indexOf('|');
+        if (p1 === -1) return;
+        const p2 = k.indexOf('|', p1 + 1);
+        if (p2 === -1) return;
+        const date = k.slice(0, p1);
+        const jId = k.slice(p1 + 1, p2);
+        const prodKey = k.slice(p2 + 1);
+        if (jId === joId) {
+          out.push({ date, prodKey, stage });
+        }
+      });
+      out.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.prodKey).localeCompare(String(b.prodKey), 'id'));
+      return out;
+    }
+
+    function getLatestProductProcess(joId, prodName) {
+      const pKey = String(prodName || '').trim().toLowerCase();
+      const hist = getJoProductDailyHistory(joId).filter(h => h.prodKey === pKey);
+      return hist.length ? hist[0] : null;
+    }
+
     function getManualDailyProcess(dateStr, joId) {
       return data.dailyProcesses[`${dateStr}|${joId}`] || '';
     }
@@ -5077,11 +5238,27 @@
               ${initJos.map(j => `<option value="${j.id}" ${j.id === selected.id ? 'selected' : ''}>${j.id} — ${j.client}</option>`).join('')}
             </select>
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">Proses di Tanggal Tersebut</label>
-            <select id="calStageSel" name="processStage" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">
-              ${PROCESS_STAGES.map(ps => `<option value="${ps}" ${curProc === ps ? 'selected' : ''}>${ps}</option>`).join('')}
-            </select>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <label class="block text-xs font-medium text-slate-600">Mode Input Proses</label>
+              <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 text-[11px] font-bold">
+                <button type="button" id="calModeGlobalBtn" class="px-2.5 py-1 rounded-md bg-white text-slate-900 shadow-sm">Semua Produk</button>
+                <button type="button" id="calModeProdBtn" class="px-2.5 py-1 rounded-md text-slate-600">Per Produk</button>
+              </div>
+            </div>
+            <div id="calGlobalStageWrap">
+              <label class="block text-xs font-medium text-slate-600 mb-1">Proses di Tanggal Tersebut</label>
+              <select id="calStageSel" name="processStage" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">
+                ${PROCESS_STAGES.map(ps => `<option value="${ps}" ${curProc === ps ? 'selected' : ''}>${ps}</option>`).join('')}
+              </select>
+            </div>
+            <div id="calProdStageWrap" class="hidden rounded-xl border border-blue-200 bg-blue-50/60 p-2.5 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[11px] font-bold text-blue-950">Pilih Proses per Produk</p>
+                <button type="button" id="btnCalApplyAllProd" class="px-2 py-0.5 rounded bg-white border border-blue-300 text-[10px] font-bold text-blue-800 hover:bg-blue-100">Samakan Semua</button>
+              </div>
+              <div id="calProdStageList" class="space-y-1.5 max-h-[220px] overflow-y-auto overscroll-contain pr-0.5"></div>
+            </div>
           </div>
           <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900">
             Tahap proses yang disimpan otomatis menjadi <strong>tahap terbaru di Database Job Order</strong>. Jika memilih <strong>Masuk Gudang</strong>, tanggal proses otomatis menjadi <strong>Aktual Selesai Produksi</strong>.
@@ -5130,9 +5307,82 @@
         try { lucide.createIcons(); } catch (e) {}
       };
 
+      let calInputMode = 'global';
+      const modeGlobalBtn = document.getElementById('calModeGlobalBtn');
+      const modeProdBtn = document.getElementById('calModeProdBtn');
+      const globalWrap = document.getElementById('calGlobalStageWrap');
+      const prodWrap = document.getElementById('calProdStageWrap');
+      const prodListEl = document.getElementById('calProdStageList');
+      const applyAllBtn = document.getElementById('btnCalApplyAllProd');
+      const calDateEl = document.getElementById('calDateInp');
+
+      function renderCalProdRows() {
+        if (!prodListEl) return;
+        const curSel = document.getElementById('calJoSel');
+        const curJo = data.jobOrders.find(j => j.id === (curSel ? curSel.value : ''));
+        const dtNow = (calDateEl && calDateEl.value) ? calDateEl.value : dt;
+        const comps = curJo ? getJoComponents(curJo) : [];
+        if (!curJo || !comps.length) {
+          prodListEl.innerHTML = `<p class="text-[11px] text-slate-500 text-center py-2">JO ini belum memiliki rincian produk terpisah. Gunakan mode <strong>Semua Produk</strong>.</p>`;
+          return;
+        }
+        const fallbackStage = document.getElementById('calStageSel')?.value || 'Briefing JO';
+        prodListEl.innerHTML = comps.map((c, idx) => {
+          const savedAtDate = getProductDailyProcess(dtNow, curJo.id, c.name);
+          const latestSaved = getLatestProductProcess(curJo.id, c.name);
+          const pickStage = savedAtDate || (latestSaved ? latestSaved.stage : fallbackStage);
+          return `
+            <div class="flex items-center justify-between gap-2 p-2 rounded-lg bg-white border border-blue-200">
+              <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-bold text-slate-900 truncate">${idx + 1}. ${escJoAttr(c.name)}</p>
+                ${savedAtDate ? `<p class="text-[9px] text-emerald-700 font-semibold">Tersimpan tgl ini</p>` : (latestSaved ? `<p class="text-[9px] text-slate-400">Terakhir: ${formatDateID(latestSaved.date)}</p>` : '')}
+              </div>
+              <select data-cal-prod-name="${escJoAttr(c.name)}" class="cal-prod-stage-sel shrink-0 px-2 py-1 border border-slate-300 rounded-lg text-[11px] font-semibold bg-white">
+                ${PROCESS_STAGES.map(ps => `<option value="${ps}" ${pickStage === ps ? 'selected' : ''}>${ps}</option>`).join('')}
+              </select>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function setCalInputMode(mode) {
+        calInputMode = mode;
+        const isProd = mode === 'product';
+        if (globalWrap) globalWrap.classList.toggle('hidden', isProd);
+        if (prodWrap) prodWrap.classList.toggle('hidden', !isProd);
+        if (modeGlobalBtn) {
+          modeGlobalBtn.classList.toggle('bg-white', !isProd);
+          modeGlobalBtn.classList.toggle('text-slate-900', !isProd);
+          modeGlobalBtn.classList.toggle('shadow-sm', !isProd);
+          modeGlobalBtn.classList.toggle('text-slate-600', isProd);
+        }
+        if (modeProdBtn) {
+          modeProdBtn.classList.toggle('bg-white', isProd);
+          modeProdBtn.classList.toggle('text-slate-900', isProd);
+          modeProdBtn.classList.toggle('shadow-sm', isProd);
+          modeProdBtn.classList.toggle('text-slate-600', !isProd);
+        }
+        if (isProd) renderCalProdRows();
+      }
+
+      if (modeGlobalBtn) modeGlobalBtn.addEventListener('click', () => setCalInputMode('global'));
+      if (modeProdBtn) modeProdBtn.addEventListener('click', () => setCalInputMode('product'));
+      if (applyAllBtn) {
+        applyAllBtn.addEventListener('click', () => {
+          const sels = Array.from(document.querySelectorAll('.cal-prod-stage-sel'));
+          if (!sels.length) return;
+          const val = sels[0].value;
+          sels.forEach(s => { s.value = val; });
+          showToast(`Semua produk disamakan ke: ${val}`);
+        });
+      }
+      if (calDateEl) calDateEl.addEventListener('change', () => { if (calInputMode === 'product') renderCalProdRows(); });
+      if (joWrap) joWrap.addEventListener('change', () => { if (calInputMode === 'product') renderCalProdRows(); });
+
       if (picSel) {
         picSel.addEventListener('change', () => {
           rebuildCalJoOptions(picSel.value, '');
+          if (calInputMode === 'product') renderCalProdRows();
         });
       }
 
@@ -5141,12 +5391,47 @@
         const fd = new FormData(e.target);
         const jo = data.jobOrders.find(j => j.id === fd.get('joId'));
         const dateVal = fd.get('date');
-        const stageVal = fd.get('processStage');
+        let stageVal = fd.get('processStage');
         if (!jo) return showToast('Pilih Job Order terlebih dahulu.');
-        data.dailyProcesses[`${dateVal}|${jo.id}`] = stageVal;
-        jo.processStage = stageVal;
-        if (stageVal === 'Masuk Gudang') {
-          jo.actualFinish = dateVal;
+        if (!data.dailyProductProcesses || typeof data.dailyProductProcesses !== 'object') {
+          data.dailyProductProcesses = {};
+        }
+
+        if (calInputMode === 'product') {
+          const prodSels = Array.from(document.querySelectorAll('.cal-prod-stage-sel'));
+          if (prodSels.length > 0) {
+            const pickedStages = [];
+            prodSels.forEach(sel => {
+              const pName = sel.dataset.calProdName || '';
+              const pStage = sel.value || stageVal;
+              if (pName) {
+                data.dailyProductProcesses[`${dateVal}|${jo.id}|${pName.trim().toLowerCase()}`] = pStage;
+                pickedStages.push(pStage);
+              }
+            });
+            const uniqueStages = Array.from(new Set(pickedStages));
+            stageVal = uniqueStages.length === 1 ? uniqueStages[0] : pickedStages[0];
+            data.dailyProcesses[`${dateVal}|${jo.id}`] = uniqueStages.length === 1
+              ? uniqueStages[0]
+              : `${stageVal} (+${uniqueStages.length - 1} lain)`;
+            jo.processStage = stageVal;
+            if (pickedStages.every(st => st === 'Masuk Gudang')) {
+              jo.actualFinish = dateVal;
+            }
+          } else {
+            data.dailyProcesses[`${dateVal}|${jo.id}`] = stageVal;
+            jo.processStage = stageVal;
+            if (stageVal === 'Masuk Gudang') jo.actualFinish = dateVal;
+          }
+        } else {
+          data.dailyProcesses[`${dateVal}|${jo.id}`] = stageVal;
+          getJoComponents(jo).forEach(c => {
+            data.dailyProductProcesses[`${dateVal}|${jo.id}|${String(c.name || '').trim().toLowerCase()}`] = stageVal;
+          });
+          jo.processStage = stageVal;
+          if (stageVal === 'Masuk Gudang') {
+            jo.actualFinish = dateVal;
+          }
         }
         saveData(); renderCurrentTab();
         if (returnCtx && typeof openCalJoPerPicModal === 'function') {
@@ -6106,6 +6391,7 @@
       const fileName = `${datePart}_${safeLabel}_${meta.index || Date.now()}.${ext}`;
       const res = await fetch(GDRIVE_NOTA_API_URL, {
         method: 'POST',
+        redirect: 'follow',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({
           action: 'upload',
@@ -6115,9 +6401,20 @@
           month: monthPart
         })
       });
-      const json = await res.json();
-      if (!json || !json.ok) {
-        return { ok: false, error: (json && json.error) || 'Upload Drive gagal' };
+      const rawText = await res.text();
+      let json = null;
+      try { json = JSON.parse(rawText); } catch (e) {}
+      if (!json) {
+        const isHtml = rawText.trim().startsWith('<');
+        return {
+          ok: false,
+          error: isHtml
+            ? 'Respons HTML (pastikan Deploy Web App: Execute as = Saya & Akses = Siapa saja)'
+            : `HTTP ${res.status}: ${rawText.slice(0, 80)}`
+        };
+      }
+      if (!json.ok) {
+        return { ok: false, error: json.error || 'Upload Drive gagal' };
       }
       return json;
     }
@@ -6249,7 +6546,8 @@
               } catch (err) {
                 btn.disabled = false;
                 btn.textContent = '☁ Backup';
-                showToast('Backup Drive gagal. Coba lagi nanti.');
+                const msg = (err && err.message) ? err.message : String(err || 'Cek koneksi/CORS');
+                showToast(`Backup Drive gagal: ${msg}`);
               }
             });
           });
@@ -7024,9 +7322,17 @@
           return `${getShopSummaryLabel(s)} ${s.requester || ''} ${s.note || ''} ${stNorm}`.toLowerCase().includes(sq);
         });
 
+      const isShopAdmin = currentRole === 'Admin';
+      const showShopValCol = isShopAdmin;
+      const showShopActCol = isShopAdmin;
+      const valTh = document.getElementById('pcShopValTh');
+      if (valTh) valTh.classList.toggle('hidden', !showShopValCol);
+      const actTh = document.getElementById('pcShopActTh');
+      if (actTh) actTh.classList.toggle('hidden', !showShopActCol);
       const shopBody = document.getElementById('pcShopTableBody');
       if (!filteredShop.length) {
-        shopBody.innerHTML = '<tr><td colspan="10" class="py-6 text-center text-slate-500">Belum ada data pengajuan belanja untuk filter ini.</td></tr>';
+        const emptySpan = 8 + (showShopValCol ? 1 : 0) + (showShopActCol ? 1 : 0);
+        shopBody.innerHTML = `<tr><td colspan="${emptySpan}" class="py-6 text-center text-slate-500">Belum ada data pengajuan belanja untuk filter ini.</td></tr>`;
       } else {
         shopBody.innerHTML = filteredShop.map((s, idx) => {
           const items = getShopItems(s);
@@ -7043,12 +7349,21 @@
             <tr class="hover:bg-slate-50 align-top">
               <td class="py-2.5 px-4 text-slate-500 font-semibold">${idx + 1}</td>
               <td class="py-2.5 px-4 whitespace-nowrap font-medium text-slate-800">${formatDateID(s.date)}</td>
-              <td class="py-2.5 px-4 min-w-[200px] space-y-1">${itemsHtml || '-'}</td>
-              <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${s.requester || '-'}</td>
-              <td class="py-2.5 px-4 whitespace-nowrap">
-                <span class="inline-flex px-2.5 py-0.5 text-[10px] font-bold rounded-full ${pcShopStatusBadge(stNorm)}">${stLabel}</span>
-                ${valInfo}
+              <td class="py-2.5 px-4 min-w-[200px] space-y-1">
+                ${itemsHtml || '-'}
+                <div class="pt-1 sm:hidden">
+                  ${(() => {
+                    const photos = Array.isArray(s.notaPhotos) ? s.notaPhotos.filter(p => p && p.dataUrl) : [];
+                    if (photos.length > 0) {
+                      return `<button type="button" onclick="openShopNotaModal('${s.id}')" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-blue-50 text-blue-900 border border-blue-200 text-[10px] font-bold"><img src="${photos[0].dataUrl}" alt="Nota" class="w-4 h-4 rounded object-cover border border-blue-200" /><span>Nota (${photos.length})</span></button>`;
+                    }
+                    return editable
+                      ? `<button type="button" onclick="openShopNotaModal('${s.id}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-50 text-slate-700 border border-slate-300 text-[10px] font-semibold">+ Foto Nota</button>`
+                      : '';
+                  })()}
+                </div>
               </td>
+              <td class="py-2.5 px-4 text-slate-700 whitespace-nowrap">${s.requester || '-'}</td>
               <td class="py-2.5 px-4 whitespace-nowrap">
                 ${s.bought ? `
                   <button type="button" ${editable ? `onclick="openShopBoughtModal('${s.id}')"` : 'disabled'} title="${String(s.boughtNote || 'Sudah terbeli').replace(/"/g, '&quot;')}" class="inline-flex px-2.5 py-1 text-[10px] font-bold rounded-md bg-teal-600 text-white border border-teal-700 ${editable ? 'hover:bg-teal-700 cursor-pointer' : 'cursor-default'}">✓ Terbeli</button>
@@ -7056,18 +7371,6 @@
                 ` : (editable ? `
                   <button type="button" onclick="openShopBoughtModal('${s.id}')" class="px-2.5 py-1 text-[10px] font-bold rounded-md border bg-sky-50 text-sky-800 border-sky-300 hover:bg-sky-600 hover:text-white transition">Tandai Terbeli</button>
                 ` : `<span class="text-[10px] text-slate-400 italic">Belum</span>`)}
-              </td>
-              <td class="py-2.5 px-4 whitespace-nowrap">
-                ${canValidatePc ? (
-                  stNorm === 'ACC'
-                    ? `<button type="button" data-shop-val="${s.id}" data-val-status="Ditolak" title="Klik untuk ubah validasi (perlu password)" class="pc-shop-val inline-flex px-2.5 py-1 text-[10px] font-bold rounded-md border bg-emerald-600 text-white border-emerald-700">✓ ACC</button>`
-                    : stNorm === 'Ditolak'
-                      ? `<button type="button" data-shop-val="${s.id}" data-val-status="ACC" title="Klik untuk ubah validasi (perlu password)" class="pc-shop-val inline-flex px-2.5 py-1 text-[10px] font-bold rounded-md border bg-rose-600 text-white border-rose-700">✕ Tolak</button>`
-                      : `<div class="inline-flex items-center gap-1">
-                          <button type="button" data-shop-val="${s.id}" data-val-status="ACC" class="pc-shop-val px-2.5 py-1 text-[10px] font-bold rounded-md border transition bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-600 hover:text-white">✓ ACC</button>
-                          <button type="button" data-shop-val="${s.id}" data-val-status="Ditolak" class="pc-shop-val px-2.5 py-1 text-[10px] font-bold rounded-md border transition bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-600 hover:text-white">✕ Tolak</button>
-                        </div>`
-                ) : `<span class="text-[10px] text-slate-400 italic">${stNorm === 'ACC' ? 'Sudah ACC' : stNorm === 'Ditolak' ? 'Ditolak' : 'Khusus Owner'}</span>`}
               </td>
               <td class="py-2.5 px-4 whitespace-nowrap">
                 ${(() => {
@@ -7085,13 +7388,29 @@
                     : `<span class="text-[10px] text-slate-400 italic">Belum ada</span>`;
                 })()}
               </td>
-              <td class="py-2.5 px-4 text-slate-500 max-w-[160px] truncate" title="${String(s.note || '').replace(/"/g, '&quot;')}">${s.note || '-'}</td>
-              <td class="py-2.5 px-4 text-right whitespace-nowrap">
-                ${editable ? `
-                  <button type="button" data-shop-edit="${s.id}" class="pc-shop-edit px-2 py-1 text-[10px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-md mr-1">Edit</button>
-                  <button type="button" data-shop-del="${s.id}" class="pc-shop-del px-2 py-1 text-[10px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md">Hapus</button>
-                ` : '<span class="text-[10px] text-slate-400 italic">Lihat saja</span>'}
+              <td class="py-2.5 px-4 whitespace-nowrap">
+                <span class="inline-flex px-2.5 py-0.5 text-[10px] font-bold rounded-full ${pcShopStatusBadge(stNorm)}">${stLabel}</span>
+                ${valInfo}
               </td>
+              ${showShopValCol ? `
+              <td class="py-2.5 px-4 whitespace-nowrap">
+                ${canValidatePc ? (
+                  stNorm === 'ACC'
+                    ? `<button type="button" data-shop-val="${s.id}" data-val-status="Ditolak" title="Klik untuk ubah validasi (perlu password)" class="pc-shop-val inline-flex px-2.5 py-1 text-[10px] font-bold rounded-md border bg-emerald-600 text-white border-emerald-700">✓ ACC</button>`
+                    : stNorm === 'Ditolak'
+                      ? `<button type="button" data-shop-val="${s.id}" data-val-status="ACC" title="Klik untuk ubah validasi (perlu password)" class="pc-shop-val inline-flex px-2.5 py-1 text-[10px] font-bold rounded-md border bg-rose-600 text-white border-rose-700">✕ Tolak</button>`
+                      : `<div class="inline-flex items-center gap-1">
+                          <button type="button" data-shop-val="${s.id}" data-val-status="ACC" class="pc-shop-val px-2.5 py-1 text-[10px] font-bold rounded-md border transition bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-600 hover:text-white">✓ ACC</button>
+                          <button type="button" data-shop-val="${s.id}" data-val-status="Ditolak" class="pc-shop-val px-2.5 py-1 text-[10px] font-bold rounded-md border transition bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-600 hover:text-white">✕ Tolak</button>
+                        </div>`
+                ) : `<span class="text-[10px] text-slate-400 italic">${stNorm === 'ACC' ? 'Sudah ACC' : stNorm === 'Ditolak' ? 'Ditolak' : 'Khusus Owner'}</span>`}
+              </td>` : ''}
+              <td class="py-2.5 px-4 text-slate-500 max-w-[160px] truncate" title="${String(s.note || '').replace(/"/g, '&quot;')}">${s.note || '-'}</td>
+              ${showShopActCol ? `
+              <td class="py-2.5 px-4 text-right whitespace-nowrap">
+                <button type="button" data-shop-edit="${s.id}" class="pc-shop-edit px-2 py-1 text-[10px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-md mr-1">Edit</button>
+                <button type="button" data-shop-del="${s.id}" class="pc-shop-del px-2 py-1 text-[10px] font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md">Hapus</button>
+              </td>` : ''}
             </tr>
           `;
         }).join('');
@@ -7126,6 +7445,7 @@
 
         shopBody.querySelectorAll('.pc-shop-edit').forEach(btn => {
           btn.addEventListener('click', () => {
+            if (currentRole !== 'Admin') return showToast('Hanya role Admin yang dapat mengedit pengajuan belanja.');
             const target = data.shoppingRequests.find(s => s.id === btn.dataset.shopEdit);
             if (!target) return;
             openShopIdentityModal('Edit', target, meta => openShoppingModal(target.id, meta));
@@ -7133,6 +7453,7 @@
         });
         shopBody.querySelectorAll('.pc-shop-del').forEach(btn => {
           btn.addEventListener('click', () => {
+            if (currentRole !== 'Admin') return showToast('Hanya role Admin yang dapat menghapus pengajuan belanja.');
             const target = data.shoppingRequests.find(s => s.id === btn.dataset.shopDel);
             if (!target) return;
             openShopIdentityModal('Hapus', target, meta => {
