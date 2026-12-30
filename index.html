@@ -67,11 +67,11 @@
     .bg-white.rounded-xl.border.border-slate-200 {
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     }
-    #btnAddJo, #btnUpdateFg, #btnUpdateCalStage {
+    #btnAddJo, #btnUpdateFg {
       background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
       border-bottom: 2px solid #facc15;
     }
-    #btnAddJo:hover, #btnUpdateFg:hover, #btnUpdateCalStage:hover {
+    #btnAddJo:hover, #btnUpdateFg:hover {
       background: linear-gradient(135deg, #1e40af 0%, #1e3a8a 100%);
     }
     #calendarGrid > div:hover { background-color: #fefce8; }
@@ -116,6 +116,8 @@
     #pcAdminPeriodControls.hidden,
     #fgFallbackManualBox.hidden,
     #bordirQtyInfo.hidden,
+    #calJoPerPicBadge.hidden,
+    #calPicSummaryStrip.hidden,
     #kickedOverlay.hidden {
       display: none !important;
     }
@@ -436,9 +438,10 @@
           <p class="text-xs text-slate-500">Klik tanggal atau Job Order untuk menginput proses harian (Belanja Bahan, Antri Cutting, Bordir/Sablon, Jahit, Finishing, Masuk Gudang) &amp; pantau deadline bersamaan.</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button id="btnUpdateCalStage" class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-slate-800 transition">
-            <i data-lucide="calendar-plus" class="w-4 h-4"></i>
-            <span>Input Proses Harian</span>
+          <button type="button" id="btnCalJoPerPic" class="relative inline-flex items-center gap-1.5 px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs sm:text-sm font-semibold rounded-lg transition">
+            <i data-lucide="users" class="w-4 h-4"></i>
+            <span>JO per PIC</span>
+            <span id="calJoPerPicBadge" class="ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold leading-none bg-rose-600 text-white shadow-sm hidden">0</span>
           </button>
           <div class="inline-flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2 py-1">
             <button type="button" id="btnCalPrevMonth" title="Bulan Sebelumnya" class="px-2 py-1 text-sm font-bold text-slate-700 hover:bg-slate-100 rounded transition">‹</button>
@@ -1415,7 +1418,7 @@
 
   <!-- Modal -->
   <div id="modalBackdrop" class="fixed inset-0 z-[120] bg-slate-900/50 hidden items-center justify-center p-3 sm:p-4 overflow-hidden overscroll-contain">
-    <div class="bg-white rounded-2xl shadow-xl max-w-lg w-full flex flex-col max-h-[90vh] max-h-[90dvh] overflow-hidden">
+    <div id="modalCard" class="bg-white rounded-2xl shadow-xl max-w-lg w-full flex flex-col max-h-[90vh] max-h-[90dvh] overflow-hidden">
       <div class="flex items-center justify-between border-b border-slate-100 px-5 py-3.5 sm:px-6 shrink-0 bg-white">
         <h3 id="modalTitle" class="text-base font-bold text-slate-900 pr-2">Modal</h3>
         <button id="btnCloseModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0">
@@ -2236,12 +2239,27 @@
       }, { passive: false });
     })();
 
-    function openModal(title, html) {
+    function openModal(title, html, opts = {}) {
       document.getElementById('modalTitle').textContent = title;
       const mb = document.getElementById('modalBody');
       mb.innerHTML = html;
       mb.scrollTop = 0;
       const b = document.getElementById('modalBackdrop');
+      const card = document.getElementById('modalCard');
+      const isWide = opts && opts.size === 'xl';
+      if (card) {
+        card.classList.toggle('max-w-lg', !isWide);
+        card.classList.toggle('max-w-5xl', isWide);
+        card.classList.toggle('max-h-[90vh]', !isWide);
+        card.classList.toggle('max-h-[90dvh]', !isWide);
+        card.classList.toggle('max-h-[92vh]', isWide);
+        card.classList.toggle('max-h-[92dvh]', isWide);
+        card.classList.toggle('min-h-[65dvh]', isWide);
+      }
+      b.classList.toggle('p-3', !isWide);
+      b.classList.toggle('sm:p-4', !isWide);
+      b.classList.toggle('p-2', isWide);
+      b.classList.toggle('sm:p-5', isWide);
       b.classList.remove('hidden'); b.classList.add('flex');
       if (typeof closeSidebarDrawer === 'function') closeSidebarDrawer();
       lockPageScroll();
@@ -2428,8 +2446,6 @@
       if (addJoBtn) addJoBtn.classList.toggle('hidden', !canEditJo());
       const updFgBtn = document.getElementById('btnUpdateFg');
       if (updFgBtn) updFgBtn.classList.toggle('hidden', !canEditFg());
-      const updCalBtn = document.getElementById('btnUpdateCalStage');
-      if (updCalBtn) updCalBtn.classList.toggle('hidden', !canEditCal());
       const addHppBtn = document.getElementById('btnAddHpp');
       if (addHppBtn) addHppBtn.classList.toggle('hidden', !canEditHpp());
       const addSgBtn = document.getElementById('btnAddSlipGaji');
@@ -2501,6 +2517,7 @@
       if (activeTab === 'joborder') renderJobOrderTable();
       if (activeTab === 'gudangbarang') renderFinishedGoods();
       populateYearSelects();
+      if (typeof updateCalJoPerPicBadge === 'function') updateCalJoPerPicBadge();
       if (activeTab === 'kalender') renderCalendar2027();
       if (activeTab === 'bulanan') renderMonthlyPerf();
       if (activeTab === 'tahunan') renderAnnualPerf();
@@ -3102,7 +3119,7 @@
             <input name="note" type="text" placeholder="Contoh: Revisi qty / pembatalan order" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
           </div>
           <div class="flex items-center justify-center w-full gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="flex-1 text-center px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-lg">Batal</button>
+            <button type="button" id="btnCancelCalStage" class="flex-1 text-center px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-lg">Batal</button>
             <button type="submit" class="flex-1 text-center px-4 py-2 text-xs font-semibold text-white ${isDel ? 'bg-rose-600 hover:bg-rose-700' : 'bg-blue-600 hover:bg-blue-700'} rounded-lg">${isDel ? 'Konfirmasi Hapus' : 'Lanjut Edit'}</button>
           </div>
         </form>
@@ -4562,7 +4579,40 @@
       return getManualDailyProcess(dateStr, jo.id);
     }
 
+    function getPendingDailyUpdateStats(dateStr = '') {
+      const now = new Date();
+      const targetDate = dateStr || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const activeJos = (data.jobOrders || []).filter(j => {
+        const st = String(j.status || '').toLowerCase();
+        return !j.shipped && !st.includes('selesai') && !st.includes('terkirim');
+      });
+      const pending = activeJos.filter(j => !getManualDailyProcess(targetDate, j.id)).length;
+      return { total: activeJos.length, pending, date: targetDate };
+    }
+
+    function updateCalJoPerPicBadge() {
+      const badge = document.getElementById('calJoPerPicBadge');
+      const btn = document.getElementById('btnCalJoPerPic');
+      if (!badge) return;
+      const { total, pending, date } = getPendingDailyUpdateStats();
+      if (total === 0) {
+        badge.classList.add('hidden');
+        if (btn) btn.title = 'Belum ada Job Order aktif';
+        return;
+      }
+      badge.classList.remove('hidden');
+      badge.textContent = String(pending);
+      if (pending > 0) {
+        badge.className = 'ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold leading-none bg-rose-600 text-white shadow-sm';
+        if (btn) btn.title = `${pending} dari ${total} JO aktif belum di-update proses (${formatDateID(date)})`;
+      } else {
+        badge.className = 'ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold leading-none bg-emerald-600 text-white shadow-sm';
+        if (btn) btn.title = `Semua ${total} JO aktif sudah di-update proses (${formatDateID(date)})`;
+      }
+    }
+
     function renderCalendar2027() {
+      updateCalJoPerPicBadge();
       const mIdx = Number(document.getElementById('calMonthSelect').value) || 0;
       const year = selectedYear;
       const firstDay = new Date(year, mIdx, 1).getDay();
@@ -4779,7 +4829,7 @@
       }
     }
 
-    function openCalStageModal(preselectId = '', preselectDate = '') {
+    function openCalStageModal(preselectId = '', preselectDate = '', returnCtx = null) {
       if (!canEditCal()) return showNoAccessPopup('Hanya <strong>Admin</strong>, <strong>PIC Produksi</strong>, dan <strong>Gudang Kotabi</strong> yang dapat menginput Kalender Produksi.');
       if (data.jobOrders.length === 0) return showToast('Tambahkan Job Order terlebih dahulu di tab 1');
       const selected = data.jobOrders.find(j => j.id === preselectId) || data.jobOrders[0];
@@ -4788,19 +4838,33 @@
       const dt = preselectDate || todayIso;
       const curProc = getManualDailyProcess(dt, selected.id) || 'Briefing JO';
 
+      const normPic = p => (typeof normalizePicName === 'function' ? normalizePicName(p) : String(p || '').trim());
+      const picList = Array.from(new Set(
+        data.jobOrders.map(j => normPic(j.pic)).filter(Boolean)
+      )).sort((a, b) => a.localeCompare(b, 'id'));
+      const initPic = preselectId ? normPic(selected.pic) : '';
+      const initJos = initPic ? data.jobOrders.filter(j => normPic(j.pic) === initPic) : data.jobOrders;
+
       openModal('Input Proses Produksi Harian (Real-Time)', `
         <form id="formCalStage" class="space-y-3">
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Tanggal Proses</label>
               <input id="calDateInp" name="date" type="date" required value="${dt}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" />
             </div>
             <div>
-              <label class="block text-xs font-medium text-slate-600 mb-1">Pilih Job Order</label>
-              <select id="calJoSel" name="joId" data-jo-preselected="${preselectId ? '1' : '0'}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">
-                ${data.jobOrders.map(j => `<option value="${j.id}" ${j.id === selected.id ? 'selected' : ''}>${j.id} — ${j.client}</option>`).join('')}
+              <label class="block text-xs font-medium text-slate-600 mb-1">Pilih PIC</label>
+              <select id="calPicSel" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white font-semibold">
+                <option value="">— Semua PIC —</option>
+                ${picList.map(p => `<option value="${escJoAttr(p)}" ${p === initPic ? 'selected' : ''}>${escJoAttr(p)}</option>`).join('')}
               </select>
             </div>
+          </div>
+          <div id="calJoWrap">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Pilih Job Order <span id="calJoCountBadge" class="text-[10px] font-bold text-blue-700 ml-1">(${initJos.length} JO)</span></label>
+            <select id="calJoSel" name="joId" data-jo-preselected="${preselectId ? '1' : '0'}" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">
+              ${initJos.map(j => `<option value="${j.id}" ${j.id === selected.id ? 'selected' : ''}>${j.id} — ${j.client}</option>`).join('')}
+            </select>
           </div>
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">Proses di Tanggal Tersebut</label>
@@ -4809,36 +4873,268 @@
             </select>
           </div>
           <div class="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900">
-            Jika memilih <strong>Masuk Gudang</strong>, tanggal proses di atas otomatis menjadi <strong>Aktual Selesai Produksi</strong> dan langsung terupdate di <strong>Database Job Order</strong>.
+            Tahap proses yang disimpan otomatis menjadi <strong>tahap terbaru di Database Job Order</strong>. Jika memilih <strong>Masuk Gudang</strong>, tanggal proses otomatis menjadi <strong>Aktual Selesai Produksi</strong>.
           </div>
-          <label class="flex items-center gap-2 text-xs text-slate-600">
-            <input type="checkbox" name="updateMain" class="rounded accent-slate-900" />
-            <span>Sekaligus jadikan tahap proses terbaru di Database Job Order</span>
-          </label>
           <div class="flex items-center justify-center w-full gap-2 pt-2">
             <button type="button" onclick="closeModal()" class="flex-1 text-center px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-lg">Batal</button>
             <button type="submit" class="flex-1 text-center px-4 py-2 text-xs font-medium text-white bg-slate-900 rounded-lg">Simpan Proses Harian</button>
           </div>
         </form>
       `);
+
+      const picSel = document.getElementById('calPicSel');
+      const joWrap = document.getElementById('calJoWrap');
+      const joCountBadge = document.getElementById('calJoCountBadge');
+      const rebuildCalJoOptions = (picVal, keepId = '') => {
+        const curSel = document.getElementById('calJoSel');
+        if (!curSel || !joWrap) return;
+        // Hapus wrapper dropdown pencarian lama buatan enhanceJoSelects agar ter-render ulang sesuai PIC
+        const oldEnhanced = curSel.nextElementSibling;
+        if (oldEnhanced && oldEnhanced.classList && oldEnhanced.classList.contains('relative')) {
+          oldEnhanced.remove();
+        }
+        delete curSel.dataset.joSearchEnhanced;
+        curSel.classList.remove('hidden');
+
+        const filtered = picVal
+          ? data.jobOrders.filter(j => normPic(j.pic) === picVal)
+          : data.jobOrders;
+
+        if (joCountBadge) {
+          joCountBadge.textContent = picVal
+            ? `(${filtered.length} JO — ${picVal})`
+            : `(${filtered.length} JO)`;
+        }
+
+        if (!filtered.length) {
+          curSel.innerHTML = `<option value="">— Tidak ada JO untuk PIC ini —</option>`;
+          curSel.disabled = true;
+          return;
+        }
+        curSel.disabled = false;
+        const pickId = filtered.some(j => j.id === keepId) ? keepId : filtered[0].id;
+        curSel.innerHTML = filtered.map(j => `<option value="${j.id}" ${j.id === pickId ? 'selected' : ''}>${escJoAttr(j.id)} — ${escJoAttr(j.client)}</option>`).join('');
+        curSel.dataset.joPreselected = keepId && filtered.some(j => j.id === keepId) ? '1' : '0';
+        enhanceJoSelects(joWrap);
+        try { lucide.createIcons(); } catch (e) {}
+      };
+
+      if (picSel) {
+        picSel.addEventListener('change', () => {
+          rebuildCalJoOptions(picSel.value, '');
+        });
+      }
+
       document.getElementById('formCalStage').addEventListener('submit', e => {
         e.preventDefault();
         const fd = new FormData(e.target);
         const jo = data.jobOrders.find(j => j.id === fd.get('joId'));
         const dateVal = fd.get('date');
         const stageVal = fd.get('processStage');
-        if (!jo) return;
+        if (!jo) return showToast('Pilih Job Order terlebih dahulu.');
         data.dailyProcesses[`${dateVal}|${jo.id}`] = stageVal;
-        if (fd.get('updateMain')) jo.processStage = stageVal;
+        jo.processStage = stageVal;
         if (stageVal === 'Masuk Gudang') {
           jo.actualFinish = dateVal;
-          jo.processStage = stageVal;
         }
-        saveData(); closeModal(); renderCurrentTab();
+        saveData(); renderCurrentTab();
+        if (returnCtx && typeof openCalJoPerPicModal === 'function') {
+          openCalJoPerPicModal(returnCtx.date || dateVal, returnCtx.pic || '', returnCtx.status || 'all');
+        } else {
+          closeModal();
+        }
         showToast(stageVal === 'Masuk Gudang'
           ? `${jo.id}: Masuk Gudang (${formatDateID(dateVal)}) — Aktual Produksi otomatis diperbarui`
           : `${jo.id} (${formatDateID(dateVal)}): ${stageVal}`);
       });
+
+      const cancelCalBtn = document.getElementById('btnCancelCalStage');
+      if (cancelCalBtn) {
+        cancelCalBtn.addEventListener('click', () => {
+          if (returnCtx && typeof openCalJoPerPicModal === 'function') {
+            openCalJoPerPicModal(returnCtx.date || dt, returnCtx.pic || '', returnCtx.status || 'all');
+          } else {
+            closeModal();
+          }
+        });
+      }
+    }
+
+    function openCalJoPerPicModal(initialDate = '', initialPic = '', initialStatus = 'all') {
+      const todayNow = new Date();
+      const todayIso = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, '0')}-${String(todayNow.getDate()).padStart(2, '0')}`;
+      const defDate = initialDate || todayIso;
+      const normPic = p => (typeof normalizePicName === 'function' ? normalizePicName(p) : String(p || '').trim()) || 'Tanpa PIC';
+      const activeJos = (data.jobOrders || []).filter(j => {
+        const st = String(j.status || '').toLowerCase();
+        return !j.shipped && !st.includes('selesai') && !st.includes('terkirim');
+      });
+      const picList = Array.from(new Set(activeJos.map(j => normPic(j.pic)))).sort((a, b) => a.localeCompare(b, 'id'));
+      const editable = canEditCal();
+
+      openModal('Monitoring JO per PIC & Update Proses Harian', `
+        <div class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tanggal Cek</label>
+              <input id="calPicCheckDate" type="date" value="${defDate}" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs sm:text-sm font-semibold bg-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Pilih PIC <span class="text-rose-600">*</span></label>
+              <select id="calPicFilterSel" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs sm:text-sm font-semibold bg-white">
+                <option value="">— Pilih PIC terlebih dahulu —</option>
+                ${picList.map(p => `<option value="${escJoAttr(p)}" ${initialPic === p ? 'selected' : ''}>${escJoAttr(p)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Status Update</label>
+              <select id="calPicStatusFilter" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs sm:text-sm font-semibold bg-white">
+                <option value="all" ${initialStatus === 'all' ? 'selected' : ''}>Semua JO</option>
+                <option value="pending" ${initialStatus === 'pending' ? 'selected' : ''}>Belum Update</option>
+                <option value="done" ${initialStatus === 'done' ? 'selected' : ''}>Sudah Update</option>
+              </select>
+            </div>
+          </div>
+          <div id="calPicSummaryStrip" class="grid grid-cols-3 gap-2.5 sm:gap-3 text-center hidden"></div>
+          <div id="calPicGroupedList" class="space-y-3"></div>
+        </div>
+      `, { size: 'xl' });
+
+      const dateInp = document.getElementById('calPicCheckDate');
+      const picFilterSel = document.getElementById('calPicFilterSel');
+      const stFilterSel = document.getElementById('calPicStatusFilter');
+      const summaryEl = document.getElementById('calPicSummaryStrip');
+      const listEl = document.getElementById('calPicGroupedList');
+
+      function renderPicList() {
+        const dt = (dateInp && dateInp.value) ? dateInp.value : defDate;
+        const fPic = picFilterSel ? picFilterSel.value : '';
+        const fSt = stFilterSel ? stFilterSel.value : 'all';
+
+        if (!fPic) {
+          if (summaryEl) {
+            summaryEl.classList.add('hidden');
+            summaryEl.innerHTML = '';
+          }
+          if (listEl) {
+            listEl.innerHTML = `
+              <div class="p-8 sm:p-12 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center space-y-2">
+                <p class="text-sm sm:text-base font-bold text-slate-700">Pilih PIC terlebih dahulu</p>
+                <p class="text-xs sm:text-sm text-slate-500">Daftar Job Order dan status update proses harian pada tanggal <strong>${formatDateID(dt)}</strong> akan ditampilkan setelah Anda memilih PIC di atas.</p>
+              </div>
+            `;
+          }
+          return;
+        }
+        if (summaryEl) summaryEl.classList.remove('hidden');
+
+        const scoped = activeJos.filter(j => normPic(j.pic) === fPic);
+        let doneCnt = 0;
+        let pendingCnt = 0;
+        const enriched = scoped.map(j => {
+          const proc = getManualDailyProcess(dt, j.id) || '';
+          if (proc) doneCnt++;
+          else pendingCnt++;
+          return { jo: j, pic: normPic(j.pic), proc, updated: !!proc };
+        });
+
+        if (summaryEl) {
+          summaryEl.innerHTML = `
+            <div class="p-2 rounded-lg bg-slate-50 border border-slate-200">
+              <p class="text-[10px] font-semibold text-slate-500">Total JO Aktif</p>
+              <p class="text-base font-extrabold text-slate-900">${scoped.length}</p>
+            </div>
+            <div class="p-2 rounded-lg bg-rose-50 border border-rose-200">
+              <p class="text-[10px] font-semibold text-rose-700">Belum Update</p>
+              <p class="text-base font-extrabold text-rose-700">${pendingCnt}</p>
+            </div>
+            <div class="p-2 rounded-lg bg-emerald-50 border border-emerald-200">
+              <p class="text-[10px] font-semibold text-emerald-700">Sudah Update</p>
+              <p class="text-base font-extrabold text-emerald-700">${doneCnt}</p>
+            </div>
+          `;
+        }
+
+        const filtered = enriched.filter(it => {
+          if (fSt === 'pending') return !it.updated;
+          if (fSt === 'done') return it.updated;
+          return true;
+        });
+
+        if (!listEl) return;
+        if (!filtered.length) {
+          listEl.innerHTML = `<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">Tidak ada Job Order sesuai filter pada tanggal ${formatDateID(dt)}.</div>`;
+          return;
+        }
+
+        const grouped = new Map();
+        filtered.forEach(it => {
+          if (!grouped.has(it.pic)) grouped.set(it.pic, []);
+          grouped.get(it.pic).push(it);
+        });
+
+        const sortedPics = Array.from(grouped.keys()).sort((a, b) => a.localeCompare(b, 'id'));
+        listEl.innerHTML = sortedPics.map(pName => {
+          const items = grouped.get(pName).slice().sort((a, b) => Number(a.updated) - Number(b.updated));
+          const pPending = items.filter(x => !x.updated).length;
+          const pDone = items.length - pPending;
+          const cards = items.map(({ jo: j, proc, updated }) => {
+            const safeId = String(j.id || '').replace(/'/g, "\'");
+            const safeDt = String(dt || '').replace(/'/g, "\'");
+            const dlProd = j.deadlineProduksi || j.deadline || '';
+            return `
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg border ${updated ? 'bg-emerald-50/40 border-emerald-200' : 'bg-rose-50/70 border-rose-300'}">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="text-xs font-extrabold text-blue-900">${escJoAttr(j.id)}</span>
+                    ${renderJoCategoryBadge(j)}
+                    ${updated
+                      ? `<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300 text-[10px] font-bold">Sudah Update: ${escJoAttr(proc)}</span>`
+                      : `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300 text-[10px] font-bold">Belum Update</span>`
+                    }
+                  </div>
+                  <p class="text-xs font-semibold text-slate-800 truncate mt-0.5">${escJoAttr(j.client || '-')}</p>
+                  <p class="text-[10px] text-slate-500">Qty: ${(Number(j.qty) || 0).toLocaleString('id-ID')} ${getJoUnit(j)}${dlProd ? ` • DL Prod: ${formatDateID(dlProd)}` : ''} • Tahap: ${escJoAttr(j.processStage || '-')}</p>
+                </div>
+                ${editable ? `
+                  <button type="button" data-cal-open-jo="${escJoAttr(j.id)}" data-cal-open-dt="${escJoAttr(dt)}" data-cal-open-pic="${escJoAttr(fPic)}" data-cal-open-st="${escJoAttr(fSt)}" class="btn-cal-open-stage shrink-0 px-2.5 py-1.5 rounded-lg text-[11px] font-bold ${updated ? 'bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50' : 'bg-slate-900 text-white hover:bg-slate-800'} transition">
+                    ${updated ? 'Ubah Proses' : '+ Input Proses'}
+                  </button>
+                ` : ''}
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <div class="rounded-xl border border-slate-200 overflow-hidden bg-white">
+              <div class="px-3 py-2 bg-slate-100 border-b border-slate-200 flex items-center justify-between gap-2">
+                <span class="text-xs font-extrabold text-slate-900">PIC: ${escJoAttr(pName)}</span>
+                <div class="flex items-center gap-1.5 text-[10px] font-bold">
+                  ${pPending > 0 ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-200">${pPending} belum</span>` : ''}
+                  ${pDone > 0 ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">${pDone} sudah</span>` : ''}
+                </div>
+              </div>
+              <div class="p-2.5 sm:p-3 grid grid-cols-1 lg:grid-cols-2 gap-2.5">${cards}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (listEl) {
+        listEl.addEventListener('click', e => {
+          const btn = e.target.closest('.btn-cal-open-stage');
+          if (!btn) return;
+          const joId = btn.dataset.calOpenJo || '';
+          const dtVal = btn.dataset.calOpenDt || defDate;
+          const picVal = btn.dataset.calOpenPic || '';
+          const stVal = btn.dataset.calOpenSt || 'all';
+          openCalStageModal(joId, dtVal, { date: dtVal, pic: picVal, status: stVal });
+        });
+      }
+      renderPicList();
+      if (dateInp) dateInp.addEventListener('change', renderPicList);
+      if (picFilterSel) picFilterSel.addEventListener('change', renderPicList);
+      if (stFilterSel) stFilterSel.addEventListener('change', renderPicList);
     }
 
     // ============== 5 & 6. PERFORMA BULANAN & TAHUNAN ==============
@@ -10007,7 +10303,8 @@
       setSelectedYearMonth(Number(e.target.value), selectedMonth, `Menampilkan JO deadline delivery ${e.target.value}`);
     });
     document.getElementById('btnUpdateFg').addEventListener('click', () => openFgModal());
-    document.getElementById('btnUpdateCalStage').addEventListener('click', () => openCalStageModal());
+    document.getElementById('btnCalJoPerPic')?.addEventListener('click', () => openCalJoPerPicModal());
+    setInterval(() => { if (typeof updateCalJoPerPicBadge === 'function') updateCalJoPerPicBadge(); }, 60000);
     document.getElementById('calMonthSelect').addEventListener('change', e => setSelectedYearMonth(selectedYear, Number(e.target.value)));
     document.getElementById('calYearSelect').addEventListener('change', e => setSelectedYearMonth(Number(e.target.value), selectedMonth, `Menampilkan ${MONTHS_ID[selectedMonth]} ${e.target.value}`));
     document.getElementById('btnCalPrevMonth').addEventListener('click', () => {
