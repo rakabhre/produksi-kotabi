@@ -5648,7 +5648,10 @@
 
     // ============== 5 & 6. PERFORMA BULANAN & TAHUNAN ==============
     function getMonthMetrics(monthIdx) {
-      const jos = data.jobOrders.filter(j => { const ref = String(j.deadlineDelivery || j.deadline || j.startDate || ''); const yr = ref.length >= 4 ? Number(ref.slice(0, 4)) : 0; const mo = ref.length >= 7 ? Number(ref.slice(5, 7)) - 1 : -1; return mo === monthIdx && yr === selectedYear; });
+      const jos = data.jobOrders.filter(j => {
+        const ym = (typeof getJoKpiYearMonth === 'function') ? getJoKpiYearMonth(j) : null;
+        return !!(ym && ym.m === monthIdx && ym.y === selectedYear);
+      });
       if (jos.length > 0) {
         const qty = jos.reduce((s, j) => s + (Number(j.qty) || 0), 0);
         const qcPass = jos.reduce((s, j) => s + (Number(j.qcPass) || 0), 0);
@@ -5656,17 +5659,19 @@
         const qcReject = jos.reduce((s, j) => s + (Number(j.qcReject) || 0), 0);
         const qcChecked = qcPass + qcReject;
         const quality = qty > 0 ? (qcPassForRate / qty) * 100 : 0;
-        const prodFilled = jos.filter(j => !!j.actualFinish);
+        const otProdStats = (typeof computeOnTimeProdStatsForJos === 'function') ? computeOnTimeProdStatsForJos(jos) : { total: jos.length, onTime: 0, pct: 0 };
         const delivFilled = jos.filter(j => !!j.actualDelivery);
-        const otProdCount = prodFilled.filter(j => j.actualFinish <= (j.deadlineProduksi || j.deadline)).length;
-        const otDelivCount = delivFilled.filter(j => j.actualDelivery <= (j.deadlineDelivery || j.deadline)).length;
+        const otDelivCount = delivFilled.filter(j => {
+          const dl = j.deadlineDelivery || j.deadline || '';
+          return !!(dl && j.actualDelivery <= dl);
+        }).length;
         return {
           qty,
           qcPass,
           qcReject,
           qcChecked,
           quality: Number(quality.toFixed(1)),
-          otProd: prodFilled.length ? Math.round((otProdCount / prodFilled.length) * 100) : 0,
+          otProd: otProdStats.pct !== null ? Math.round(otProdStats.pct) : 0,
           otDeliv: delivFilled.length ? Math.round((otDelivCount / delivFilled.length) * 100) : 0,
           jos
         };
@@ -6084,7 +6089,7 @@
       const filter = document.getElementById('activeJoFilter')?.value || 'all';
 
       // Gabungkan seluruh JO aktif (belum terkonfirmasi terkirim) dengan riwayat Kalender Produksi
-      const allActive = (data.jobOrders || []).filter(j => j.shipped !== true).map(j => {
+      const allActive = (data.jobOrders || []).filter(j => !j.shipped).map(j => {
         const dlDeliv = j.deadlineDelivery || j.deadline || '';
         const dlProd = j.deadlineProduksi || j.deadline || '';
         const sortDate = dlDeliv || dlProd || j.startDate || '9999-12-31';
@@ -6098,9 +6103,12 @@
 
         const calHistory = getJoCalendarHistory(j.id);
         const latestCal = calHistory.length ? calHistory[0] : null;
-        const activeStage = latestCal ? latestCal.stage : (j.processStage || 'Briefing JO');
-        const stageSource = latestCal ? `Kalender • ${formatDateID(latestCal.date)}` : 'Database JO';
-        const prevSteps = calHistory.slice(1, 3);
+        // Database JO (j.processStage) menjadi acuan utama agar selalu sinkron dengan Database Job Order
+        const activeStage = j.processStage || (latestCal ? latestCal.stage : 'Briefing JO');
+        const stageSource = (latestCal && (!j.processStage || latestCal.stage === j.processStage))
+          ? `Kalender • ${formatDateID(latestCal.date)}`
+          : 'Database JO';
+        const prevSteps = calHistory.filter(h => h.stage !== activeStage).slice(0, 2);
 
         return { jo: j, dlDeliv, dlProd, sortDate, diffDays, isLate, calHistory, latestCal, activeStage, stageSource, prevSteps };
       }).sort((a, b) => {
@@ -7652,7 +7660,7 @@
     }
 
     function buildExcelSheetJoBerjalan() {
-      const rows = (data.jobOrders || []).filter(j => !j.shipped && j.status !== 'Selesai').map((j, idx) => {
+      const rows = (data.jobOrders || []).filter(j => !j.shipped).map((j, idx) => {
         const hist = (typeof getJoCalendarHistory === 'function') ? getJoCalendarHistory(j.id) : [];
         const latest = hist.length ? hist[0] : null;
         return {
@@ -7664,7 +7672,7 @@
           'Qty Order': Number(j.qty) || 0,
           'PIC': j.pic || '',
           'Mitra': j.mitra || '',
-          'Tahap Berjalan': latest ? latest.stage : (j.processStage || 'Closing'),
+          'Tahap Berjalan': j.processStage || (latest ? latest.stage : 'Briefing JO'),
           'Update Kalender Terakhir': latest ? formatDateID(latest.date) : '-',
           'Alamat Pengiriman': j.shippingAddress || '',
           'Ekspedisi': j.shipExpedition || '',
