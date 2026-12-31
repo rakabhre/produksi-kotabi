@@ -2777,7 +2777,8 @@
             qcReject: Math.max(0, Number(c.qcReject) || 0),
             qcPassFromReject: Math.max(0, Number(c.qcPassFromReject) || 0),
             itemMode: cMode,
-            itemGroup: cGroup
+            itemGroup: cGroup,
+            subProducts: Array.isArray(c.subProducts) ? c.subProducts.map(s => String(s || '').trim()).filter(Boolean) : []
           });
         } else {
           const prev = byName.get(key);
@@ -2785,6 +2786,11 @@
           prev.fgEntered += Math.max(0, Number(c.fgEntered) || 0);
           prev.qcReject += Math.max(0, Number(c.qcReject) || 0);
           prev.qcPassFromReject += Math.max(0, Number(c.qcPassFromReject) || 0);
+          if (Array.isArray(c.subProducts)) {
+            c.subProducts.map(s => String(s || '').trim()).filter(Boolean).forEach(sp => {
+              if (!prev.subProducts.some(x => x.toLowerCase() === sp.toLowerCase())) prev.subProducts.push(sp);
+            });
+          }
         }
       });
       return Array.from(byName.values()).map(item => ({
@@ -2794,7 +2800,8 @@
         qcReject: item.qcReject,
         qcPassFromReject: item.qcPassFromReject,
         itemMode: item.itemMode,
-        itemGroup: item.itemGroup
+        itemGroup: item.itemGroup,
+        subProducts: item.subProducts
       }));
     }
 
@@ -2946,7 +2953,7 @@
             return `
               <tr class="border-t border-slate-100">
                 <td class="py-1.5 px-2 text-slate-500">${idx + 1}</td>
-                <td class="py-1.5 px-2 font-semibold text-slate-900">${escJoAttr(c.name)}${itemBadge}</td>
+                <td class="py-1.5 px-2 font-semibold text-slate-900">${escJoAttr(c.name)}${itemBadge}${Array.isArray(c.subProducts) && c.subProducts.length ? `<div class="mt-0.5 text-[10px] font-medium text-blue-800 leading-snug">Sub: ${c.subProducts.map((sp, sIdx) => `${sIdx + 1}. ${escJoAttr(sp)}`).join(' &bull; ')}</div>` : ''}</td>
                 <td class="py-1.5 px-2 whitespace-nowrap">${pBadge}</td>
                 <td class="py-1.5 px-2 text-right font-medium text-slate-700">${target.toLocaleString('id-ID')}</td>
                 <td class="py-1.5 px-2 text-right font-bold text-emerald-700">${c.fgEntered.toLocaleString('id-ID')}</td>
@@ -3470,6 +3477,21 @@
                         <input type="text" value="${escJoAttr(c.itemGroup || 'Set 1')}" placeholder="mis. Set 1 / Set Toga" class="jo-comp-group w-full px-2 py-1 bg-white border border-blue-200 rounded-lg text-[11px] font-semibold text-slate-800" />
                       </div>
                     </div>
+                    <div class="jo-comp-sub-wrap pl-6 pt-1.5 border-t border-slate-100 space-y-1.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] font-semibold text-blue-900">Sub Produk <span class="font-normal text-slate-400">(opsional — contoh: Kemeja, Bawahan)</span></span>
+                        <button type="button" class="jo-sub-add px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[10px] font-bold text-blue-800">+ Sub Produk</button>
+                      </div>
+                      <div class="jo-sub-list space-y-1">
+                        ${(Array.isArray(c.subProducts) ? c.subProducts : []).map((sp, sIdx) => `
+                          <div class="jo-sub-row flex items-center gap-1.5">
+                            <span class="jo-sub-num w-4 text-[10px] font-bold text-slate-400 text-right shrink-0">${sIdx + 1}.</span>
+                            <input type="text" value="${escJoAttr(sp)}" placeholder="Nama sub produk (mis. Kemeja / Bawahan)" class="jo-sub-name flex-1 min-w-0 px-2 py-1 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg text-[11px] text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+                            <button type="button" class="jo-sub-del px-1.5 py-0.5 rounded text-rose-500 hover:bg-rose-50 text-xs shrink-0" title="Hapus sub produk">✕</button>
+                          </div>
+                        `).join('')}
+                      </div>
+                    </div>
                   </div>`).join('');
               })()}
             </div>
@@ -3596,6 +3618,9 @@
             const gInp = row.querySelector('.jo-comp-group');
             const itemMode = mSel ? mSel.value : 'pcs';
             if (gWrap) gWrap.classList.toggle('hidden', !isMixed || itemMode !== 'set');
+            const subWrap = row.querySelector('.jo-comp-sub-wrap');
+            if (subWrap) subWrap.classList.toggle('hidden', !(rawMode === 'set' || (isMixed && itemMode === 'set')));
+            row.querySelectorAll('.jo-sub-row .jo-sub-num').forEach((n, sIdx) => { n.textContent = `${sIdx + 1}.`; });
             const nf = row.querySelector('.jo-comp-name');
             const qf = row.querySelector('.jo-comp-qty');
             if (nf && nf.value.trim()) {
@@ -3664,6 +3689,13 @@
                 <input type="text" value="Set 1" placeholder="mis. Set 1 / Set Toga" class="jo-comp-group w-full px-2 py-1 bg-white border border-blue-200 rounded-lg text-[11px] font-semibold text-slate-800" />
               </div>
             </div>
+            <div class="jo-comp-sub-wrap pl-6 pt-1.5 border-t border-slate-100 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-semibold text-blue-900">Sub Produk <span class="font-normal text-slate-400">(opsional — contoh: Kemeja, Bawahan)</span></span>
+                <button type="button" class="jo-sub-add px-2 py-0.5 rounded-md bg-blue-50 hover:bg-blue-100 border border-blue-200 text-[10px] font-bold text-blue-800">+ Sub Produk</button>
+              </div>
+              <div class="jo-sub-list space-y-1"></div>
+            </div>
           `;
           compList.appendChild(row);
           syncModeUi();
@@ -3674,6 +3706,29 @@
         compList.addEventListener('input', syncModeUi);
         compList.addEventListener('change', syncModeUi);
         compList.addEventListener('click', e => {
+          const subAdd = e.target.closest('.jo-sub-add');
+          if (subAdd) {
+            const subList = subAdd.closest('.jo-comp-sub-wrap')?.querySelector('.jo-sub-list');
+            if (subList) {
+              const sRow = document.createElement('div');
+              sRow.className = 'jo-sub-row flex items-center gap-1.5';
+              sRow.innerHTML = `
+                <span class="jo-sub-num w-4 text-[10px] font-bold text-slate-400 text-right shrink-0"></span>
+                <input type="text" value="" placeholder="Nama sub produk (mis. Kemeja / Bawahan)" class="jo-sub-name flex-1 min-w-0 px-2 py-1 bg-slate-50 focus:bg-white border border-slate-200 rounded-lg text-[11px] text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500" />
+                <button type="button" class="jo-sub-del px-1.5 py-0.5 rounded text-rose-500 hover:bg-rose-50 text-xs shrink-0" title="Hapus sub produk">✕</button>
+              `;
+              subList.appendChild(sRow);
+              syncModeUi();
+              sRow.querySelector('.jo-sub-name')?.focus();
+            }
+            return;
+          }
+          const subDel = e.target.closest('.jo-sub-del');
+          if (subDel) {
+            subDel.closest('.jo-sub-row')?.remove();
+            syncModeUi();
+            return;
+          }
           const del = e.target.closest('.jo-comp-del');
           if (!del) return;
           const rows = compList.querySelectorAll('.jo-comp-row');
@@ -3716,6 +3771,9 @@
             ? ((gf && gf.value.trim()) || 'Set 1')
             : '';
           const cQty = (isMixedMode || isPerItemMode) ? Math.max(0, Number(qf ? qf.value : 0) || 0) : qtyVal;
+          const subProducts = Array.from(row.querySelectorAll('.jo-sub-name'))
+            .map(el => String(el.value || '').trim())
+            .filter(Boolean);
           const compObj = {
             name: cName,
             qty: cQty,
@@ -3723,6 +3781,9 @@
             qcReject: matched ? matched.qcReject : 0,
             qcPassFromReject: matched ? matched.qcPassFromReject : 0
           };
+          if (subProducts.length > 0 && (orderMode === 'set' || (isMixedMode && cMode === 'set'))) {
+            compObj.subProducts = subProducts;
+          }
           if (isMixedMode) {
             compObj.itemMode = cMode;
             if (cGroup) compObj.itemGroup = cGroup;
