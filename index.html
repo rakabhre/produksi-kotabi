@@ -4125,6 +4125,12 @@
                 <option value="">— Pilih JO terlebih dahulu —</option>
               </select>
             </div>
+            <div id="fgSubWrap" class="hidden sm:col-span-2">
+              <label class="block text-xs font-medium text-indigo-800 mb-1">3. Pilih Sub Produk</label>
+              <select id="fgSubSelect" name="subName" class="w-full px-3 py-2 border border-indigo-200 rounded-lg text-sm bg-indigo-50/50 text-slate-900 font-semibold">
+                <option value="__ALL_SUB__">Semua Sub Produk (1 Set Penuh)</option>
+              </select>
+            </div>
           </div>
 
           <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-600" id="fgCurrentInfo"></div>
@@ -4169,10 +4175,39 @@
         </form>
       `);
 
+      function getFgSubStat(compObj, subName) {
+        if (!compObj || !subName) return { fgEntered: 0, qcReject: 0, qcPassFromReject: 0 };
+        const key = String(subName).trim().toLowerCase();
+        const st = (compObj.subStats && typeof compObj.subStats === 'object') ? compObj.subStats[key] : null;
+        if (st && typeof st === 'object') {
+          return {
+            fgEntered: Math.max(0, Number(st.fgEntered) || 0),
+            qcReject: Math.max(0, Number(st.qcReject) || 0),
+            qcPassFromReject: Math.max(0, Number(st.qcPassFromReject) || 0)
+          };
+        }
+        return {
+          fgEntered: Math.max(0, Number(compObj.fgEntered) || 0),
+          qcReject: Math.max(0, Number(compObj.qcReject) || 0),
+          qcPassFromReject: Math.max(0, Number(compObj.qcPassFromReject) || 0)
+        };
+      }
+
+      function getFgCompTarget(j, compObj) {
+        const isPcs = getJoMode(j) === 'pcs';
+        const isMixed = getJoRawMode(j) === 'mixed';
+        const hasSubs = compObj && Array.isArray(compObj.subProducts) && compObj.subProducts.length > 0;
+        if (compObj && (isPcs || isMixed || (hasSubs && Number(compObj.qty) > 0))) {
+          return Math.max(0, Number(compObj.qty) || 0);
+        }
+        return Math.max(0, Number(j.qty) || 0);
+      }
+
       function getCurrentFgContext() {
         const joId = document.getElementById('fgJoSelect')?.value || '';
         const jo = joId ? data.jobOrders.find(x => x.id === joId) : null;
         const compVal = document.getElementById('fgCompSelect')?.value ?? '';
+        const subVal = document.getElementById('fgSubSelect')?.value ?? '__ALL_SUB__';
         const comps = jo ? getJoComponents(jo) : [];
         let comp = null;
         let rawComp = null;
@@ -4182,7 +4217,36 @@
             rawComp = jo.components.find(x => x && String(x.name || '').trim().toLowerCase() === String(comp.name || '').trim().toLowerCase()) || null;
           }
         }
-        return { jo, comp, rawComp, compVal, comps };
+        const subProducts = (rawComp && Array.isArray(rawComp.subProducts)) ? rawComp.subProducts : ((comp && Array.isArray(comp.subProducts)) ? comp.subProducts : []);
+        const selectedSub = (subProducts.length > 0 && subVal && subVal !== '__ALL_SUB__') ? subVal : '';
+        return { jo, comp, rawComp, compVal, comps, subProducts, selectedSub, subVal };
+      }
+
+      function populateFgSubOptions() {
+        const wrap = document.getElementById('fgSubWrap');
+        const sel = document.getElementById('fgSubSelect');
+        if (!wrap || !sel) return;
+        const { jo, comp, rawComp, subProducts } = getCurrentFgContext();
+        if (!jo || !comp || subProducts.length === 0) {
+          wrap.classList.add('hidden');
+          sel.innerHTML = '<option value="__ALL_SUB__">Semua Sub Produk</option>';
+          sel.value = '__ALL_SUB__';
+          return;
+        }
+        const targetComp = rawComp || comp;
+        const target = getFgCompTarget(jo, targetComp);
+        const prevVal = sel.value;
+        wrap.classList.remove('hidden');
+        sel.innerHTML = subProducts.map((sp, sIdx) => {
+          const st = getFgSubStat(targetComp, sp);
+          const sisa = Math.max(0, target - st.fgEntered - st.qcReject);
+          return `<option value="${escJoAttr(sp)}">${sIdx + 1}. ${escJoAttr(sp)} (Masuk: ${st.fgEntered} | Permak: ${st.qcReject} | Sisa: ${sisa})</option>`;
+        }).join('') + `<option value="__ALL_SUB__">Semua Sub Produk (1 Set Penuh — ${escJoAttr(comp.name)})</option>`;
+        if (prevVal && Array.from(sel.options).some(o => o.value === prevVal)) {
+          sel.value = prevVal;
+        } else {
+          sel.value = '__ALL_SUB__';
+        }
       }
 
       function populateFgCompOptions(joId) {
@@ -4195,6 +4259,7 @@
           sel.disabled = true;
           sel.className = 'w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-slate-100 text-slate-400 cursor-not-allowed font-semibold';
           sel.innerHTML = '<option value="">— Pilih JO terlebih dahulu —</option>';
+          populateFgSubOptions();
           return;
         }
         const comps = getJoComponents(j);
@@ -4202,22 +4267,26 @@
           wrap.classList.add('hidden');
           sel.disabled = true;
           sel.innerHTML = '';
+          populateFgSubOptions();
           return;
         }
         wrap.classList.remove('hidden');
         sel.disabled = false;
         sel.className = 'w-full px-3 py-2 border border-blue-200 rounded-lg text-sm bg-blue-50/50 text-slate-900 font-semibold';
         const isPcs = getJoMode(j) === 'pcs';
-        const fallbackOrd = Number(j.qty) || 0;
+        const isMixed = getJoRawMode(j) === 'mixed';
         sel.innerHTML = comps.map((c, idx) => {
-          const target = isPcs ? (Number(c.qty) || 0) : fallbackOrd;
+          const target = getFgCompTarget(j, c);
           const sisa = Math.max(0, target - c.fgEntered - c.qcReject);
-          return `<option value="${idx}">${formatJoCompDisplay(c)} (${isPcs ? 'Order: ' + target + ' | ' : ''}Masuk: ${c.fgEntered} | Permak: ${c.qcReject} | Sisa: ${sisa})</option>`;
+          const subTag = (Array.isArray(c.subProducts) && c.subProducts.length > 0) ? ` [${c.subProducts.length} sub]` : '';
+          return `<option value="${idx}">${formatJoCompDisplay(c)}${subTag} (${(isPcs || isMixed || (Array.isArray(c.subProducts) && c.subProducts.length > 0)) ? 'Order: ' + target + ' | ' : ''}Masuk: ${c.fgEntered} | Permak: ${c.qcReject} | Sisa: ${sisa})</option>`;
         }).join('') + (isPcs ? '' : `<option value="__ALL__">Semua Komponen (1 Set Penuh)</option>`);
+        populateFgSubOptions();
       }
 
-      function refreshFgInfo(joId, resetComp = false) {
+      function refreshFgInfo(joId, resetComp = false, resetSub = false) {
         if (resetComp) populateFgCompOptions(joId);
+        else if (resetSub) populateFgSubOptions();
         const j = joId ? data.jobOrders.find(x => x.id === joId) : null;
         if (!j) {
           document.getElementById('fgFallbackManualBox')?.classList.add('hidden');
@@ -4225,17 +4294,24 @@
           document.getElementById('fgCurrentInfo').innerHTML = 'Silakan <strong>pilih Job Order terlebih dahulu</strong> untuk membuka pilihan produk/komponen dan input qty.';
           return;
         }
-        const { comp, compVal, comps } = getCurrentFgContext();
-        const isPcs = getJoMode(j) === 'pcs';
+        const { comp, rawComp, compVal, comps, selectedSub } = getCurrentFgContext();
         let qtyOrd = Number(j.qty) || 0;
         let u = Number(j.fgUnfinished) || 0, r = Number(j.fgReady) || 0;
         let p = Number(j.qcPass) || 0, rej = Number(j.qcReject) || 0;
         let scopeLabel = `JO Global (${qtyOrd} ${getJoUnit(j)})`;
         if (comp) {
-          qtyOrd = isPcs ? (Number(comp.qty) || 0) : qtyOrd;
-          p = comp.fgEntered;
-          rej = comp.qcReject;
-          scopeLabel = `Produk: <strong>${formatJoCompDisplay(comp)}</strong>`;
+          const targetComp = rawComp || comp;
+          qtyOrd = getFgCompTarget(j, targetComp);
+          if (selectedSub) {
+            const st = getFgSubStat(targetComp, selectedSub);
+            p = st.fgEntered;
+            rej = st.qcReject;
+            scopeLabel = `Sub Produk: <strong>${escJoAttr(comp.name)} &rsaquo; ${escJoAttr(selectedSub)}</strong>`;
+          } else {
+            p = comp.fgEntered;
+            rej = comp.qcReject;
+            scopeLabel = `Produk: <strong>${formatJoCompDisplay(comp)}</strong>${Array.isArray(targetComp.subProducts) && targetComp.subProducts.length ? ` <span class="text-indigo-700 font-semibold">(Semua ${targetComp.subProducts.length} sub produk)</span>` : ''}`;
+          }
         } else if (comps.length > 0 && compVal === '__ALL__') {
           p = Math.max(...comps.map(c => c.fgEntered));
           rej = Math.max(...comps.map(c => c.qcReject));
@@ -4283,9 +4359,10 @@
         document.getElementById('fgCurrentInfo').innerHTML = `${scopeLabel} — Masuk gudang saat ini: <strong>${u + r} pcs</strong> (Belum Finishing: <strong class="text-sky-700">${u}</strong>, Siap Kirim: <strong class="text-emerald-700">${r}</strong>) dari order <strong>${qtyOrd} pcs</strong>.<br/>QC: <strong class="text-emerald-700">${p} Lolos</strong> • <strong class="text-rose-600">${rej} Reject/Permak</strong> • <strong class="text-amber-600">${krg} Kekurangan</strong> • Sisa kuota input baru: <strong>${krg} pcs</strong>.`;
       }
 
-      refreshFgInfo(initialJoId, true);
-      document.getElementById('fgJoSelect').addEventListener('change', e => refreshFgInfo(e.target.value, true));
-      document.getElementById('fgCompSelect').addEventListener('change', () => refreshFgInfo(document.getElementById('fgJoSelect').value, false));
+      refreshFgInfo(initialJoId, true, true);
+      document.getElementById('fgJoSelect').addEventListener('change', e => refreshFgInfo(e.target.value, true, true));
+      document.getElementById('fgCompSelect').addEventListener('change', () => refreshFgInfo(document.getElementById('fgJoSelect').value, false, true));
+      document.getElementById('fgSubSelect').addEventListener('change', () => refreshFgInfo(document.getElementById('fgJoSelect').value, false, false));
 
       const fgFormErrEl = document.getElementById('fgFormError');
       const setFgError = msg => {
@@ -4301,7 +4378,7 @@
         e.preventDefault();
         setFgError('');
         const fd = new FormData(e.target);
-        const { jo, comp, rawComp, compVal } = getCurrentFgContext();
+        const { jo, comp, rawComp, compVal, subProducts, selectedSub } = getCurrentFgContext();
         if (!jo) return setFgError('Pilih Job Order terlebih dahulu!');
         const rAdd = Math.max(0, Number(fd.get('readyAdd')) || 0);
         const qtyOrd = Number(jo.qty) || 0;
@@ -4321,26 +4398,78 @@
         const isSetMode = getJoMode(jo) !== 'pcs';
         if (hasComps && compVal !== '' && compVal !== '__ALL__' && comp) {
           const targetComp = rawComp || comp;
-          compNameLog = targetComp.name;
-          const cTarget = !isSetMode ? Math.max(0, Number(targetComp.qty) || 0) : qtyOrd;
-          const cPass = Number(targetComp.fgEntered) || 0;
-          const cRej = Number(targetComp.qcReject) || 0;
-          const cSisa = Math.max(0, cTarget - cPass - cRej);
-          if (fromRej > cRej) return setFgError(`Masuk dari reject untuk ${targetComp.name} (${fromRej}) melebihi data barang reject aktif (${cRej} pcs).`);
-          if (uAdd + rejAdd > cSisa) return setFgError(`${targetComp.name}: Total Lolos + Permak (${cPass + uAdd + cRej + rejAdd} pcs) melebihi Qty Order (${cTarget} pcs). Sisa kuota: ${cSisa} pcs.`);
-          const simKey = String(targetComp.name || '').trim().toLowerCase();
-          const simPass = getJoFulfilledQcPass(jo, { [simKey]: cPass + uAdd + fromRej });
-          if (curReady + rAdd > simPass) {
-            const sisaReady = Math.max(0, simPass - curReady);
-            return setFgError(isSetMode
-              ? `Siap Kirim (${curReady + rAdd} ${unitLbl}) tidak boleh melebihi jumlah set lengkap yang Lolos QC (${simPass} ${unitLbl}). Sisa kuota Siap Kirim: ${sisaReady} ${unitLbl}.`
-              : `Siap Kirim (${curReady + rAdd} ${unitLbl}) tidak boleh melebihi Total Lolos QC (${simPass} ${unitLbl}). Sisa kuota Siap Kirim: ${sisaReady} ${unitLbl}.`);
+          const cTarget = getFgCompTarget(jo, targetComp);
+          if (selectedSub) {
+            compNameLog = `${targetComp.name} › ${selectedSub}`;
+            const subKey = String(selectedSub).trim().toLowerCase();
+            if (!targetComp.subStats || typeof targetComp.subStats !== 'object') {
+              targetComp.subStats = {};
+            }
+            subProducts.forEach(sp => {
+              const sk = String(sp).trim().toLowerCase();
+              if (!targetComp.subStats[sk]) {
+                targetComp.subStats[sk] = {
+                  fgEntered: Math.max(0, Number(targetComp.fgEntered) || 0),
+                  qcReject: Math.max(0, Number(targetComp.qcReject) || 0),
+                  qcPassFromReject: Math.max(0, Number(targetComp.qcPassFromReject) || 0)
+                };
+              }
+            });
+            const curSub = targetComp.subStats[subKey];
+            const sPass = Math.max(0, Number(curSub.fgEntered) || 0);
+            const sRej = Math.max(0, Number(curSub.qcReject) || 0);
+            const sSisa = Math.max(0, cTarget - sPass - sRej);
+            if (fromRej > sRej) return setFgError(`Masuk dari reject untuk ${compNameLog} (${fromRej}) melebihi data barang reject aktif (${sRej} pcs).`);
+            if (uAdd + rejAdd > sSisa) return setFgError(`${compNameLog}: Total Lolos + Permak (${sPass + uAdd + sRej + rejAdd} pcs) melebihi Qty Order (${cTarget} pcs). Sisa kuota: ${sSisa} pcs.`);
+            const nextSubPass = sPass + uAdd + fromRej;
+            const simCompPass = Math.min(...subProducts.map(sp => {
+              const sk = String(sp).trim().toLowerCase();
+              return sk === subKey ? nextSubPass : Math.max(0, Number(targetComp.subStats[sk]?.fgEntered) || 0);
+            }));
+            const simKey = String(targetComp.name || '').trim().toLowerCase();
+            const simPass = getJoFulfilledQcPass(jo, { [simKey]: simCompPass });
+            if (curReady + rAdd > simPass) {
+              const sisaReady = Math.max(0, simPass - curReady);
+              return setFgError(`Siap Kirim (${curReady + rAdd} ${unitLbl}) tidak boleh melebihi jumlah set lengkap yang Lolos QC (${simPass} ${unitLbl}). Sisa kuota Siap Kirim: ${sisaReady} ${unitLbl}.`);
+            }
+            curSub.fgEntered = nextSubPass;
+            curSub.qcReject = Math.max(0, sRej + rejAdd - fromRej);
+            if (fromRej > 0) curSub.qcPassFromReject = (Number(curSub.qcPassFromReject) || 0) + fromRej;
+            targetComp.fgEntered = Math.min(...subProducts.map(sp => Math.max(0, Number(targetComp.subStats[String(sp).trim().toLowerCase()]?.fgEntered) || 0)));
+            targetComp.qcReject = Math.max(...subProducts.map(sp => Math.max(0, Number(targetComp.subStats[String(sp).trim().toLowerCase()]?.qcReject) || 0)));
+            targetComp.qcPassFromReject = Math.min(...subProducts.map(sp => Math.max(0, Number(targetComp.subStats[String(sp).trim().toLowerCase()]?.qcPassFromReject) || 0)));
+            jo.fgReady = curReady + rAdd;
+            syncJoFromComponents(jo);
+          } else {
+            compNameLog = targetComp.name;
+            const cPass = Number(targetComp.fgEntered) || 0;
+            const cRej = Number(targetComp.qcReject) || 0;
+            const cSisa = Math.max(0, cTarget - cPass - cRej);
+            if (fromRej > cRej) return setFgError(`Masuk dari reject untuk ${targetComp.name} (${fromRej}) melebihi data barang reject aktif (${cRej} pcs).`);
+            if (uAdd + rejAdd > cSisa) return setFgError(`${targetComp.name}: Total Lolos + Permak (${cPass + uAdd + cRej + rejAdd} pcs) melebihi Qty Order (${cTarget} pcs). Sisa kuota: ${cSisa} pcs.`);
+            const simKey = String(targetComp.name || '').trim().toLowerCase();
+            const simPass = getJoFulfilledQcPass(jo, { [simKey]: cPass + uAdd + fromRej });
+            if (curReady + rAdd > simPass) {
+              const sisaReady = Math.max(0, simPass - curReady);
+              return setFgError(isSetMode
+                ? `Siap Kirim (${curReady + rAdd} ${unitLbl}) tidak boleh melebihi jumlah set lengkap yang Lolos QC (${simPass} ${unitLbl}). Sisa kuota Siap Kirim: ${sisaReady} ${unitLbl}.`
+                : `Siap Kirim (${curReady + rAdd} ${unitLbl}) tidak boleh melebihi Total Lolos QC (${simPass} ${unitLbl}). Sisa kuota Siap Kirim: ${sisaReady} ${unitLbl}.`);
+            }
+            targetComp.fgEntered = cPass + uAdd + fromRej;
+            targetComp.qcReject = Math.max(0, cRej + rejAdd - fromRej);
+            if (fromRej > 0) targetComp.qcPassFromReject = (Number(targetComp.qcPassFromReject) || 0) + fromRej;
+            if (subProducts.length > 0 && targetComp.subStats && typeof targetComp.subStats === 'object') {
+              subProducts.forEach(sp => {
+                const sk = String(sp).trim().toLowerCase();
+                if (!targetComp.subStats[sk]) targetComp.subStats[sk] = { fgEntered: 0, qcReject: 0, qcPassFromReject: 0 };
+                targetComp.subStats[sk].fgEntered = Math.min(cTarget, (Number(targetComp.subStats[sk].fgEntered) || 0) + uAdd + fromRej);
+                targetComp.subStats[sk].qcReject = Math.max(0, (Number(targetComp.subStats[sk].qcReject) || 0) + rejAdd - fromRej);
+                if (fromRej > 0) targetComp.subStats[sk].qcPassFromReject = (Number(targetComp.subStats[sk].qcPassFromReject) || 0) + fromRej;
+              });
+            }
+            jo.fgReady = curReady + rAdd;
+            syncJoFromComponents(jo);
           }
-          targetComp.fgEntered = cPass + uAdd + fromRej;
-          targetComp.qcReject = Math.max(0, cRej + rejAdd - fromRej);
-          if (fromRej > 0) targetComp.qcPassFromReject = (Number(targetComp.qcPassFromReject) || 0) + fromRej;
-          jo.fgReady = curReady + rAdd;
-          syncJoFromComponents(jo);
         } else if (hasComps && compVal === '__ALL__') {
           compNameLog = 'Semua Komponen';
           const overrides = {};
@@ -4387,7 +4516,7 @@
         }
         const curQtyOrd = Number(jo.qty) || 0;
         const reachedOrder = curQtyOrd > 0 && ((Number(jo.fgReady) || 0) >= curQtyOrd || (Number(jo.qcPass) || 0) >= curQtyOrd);
-        if (rAdd > 0 || reachedOrder) {
+        if ((rAdd > 0 || reachedOrder) && !jo.actualDelivery) {
           const dlDeliv = jo.deadlineDelivery || jo.deadline || '';
           jo.actualDelivery = inputDate;
           if (dlDeliv) jo.onTimeDelivery = jo.actualDelivery <= dlDeliv;
@@ -4811,7 +4940,7 @@
 
         const curQtyOrd = Number(jo.qty) || 0;
         const reachedOrderDir = curQtyOrd > 0 && ((Number(jo.fgReady) || 0) >= curQtyOrd || (Number(jo.qcPass) || 0) >= curQtyOrd);
-        if ((newReady > 0 && (newReady !== prevReady || !jo.actualDelivery)) || (reachedOrderDir && !jo.actualDelivery)) {
+        if ((newReady > 0 || reachedOrderDir) && !jo.actualDelivery) {
           const todayStr = new Date().toISOString().slice(0, 10);
           const dlDeliv = jo.deadlineDelivery || jo.deadline || '';
           jo.actualDelivery = todayStr;
@@ -4874,7 +5003,7 @@
         const note = (fd.get('note') || '').trim();
         jo.fgReady = newReady;
         jo.fgUnfinished = Math.max(0, maxReady - newReady);
-        if (newReady > 0) {
+        if (newReady > 0 && !jo.actualDelivery) {
           const dlDeliv = jo.deadlineDelivery || jo.deadline || '';
           jo.actualDelivery = readyDate;
           if (dlDeliv) jo.onTimeDelivery = jo.actualDelivery <= dlDeliv;
