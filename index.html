@@ -2695,54 +2695,34 @@
     }
 
     function getJoMixedBreakdown(comps) {
-      const setGroups = new Map();
-      let standaloneSetCount = 0;
+      let setCount = 0;
       let setQty = 0, setPass = 0, setPassInit = 0, setRej = 0;
-      let pcsQty = 0, pcsPass = 0, pcsPassInit = 0, pcsRej = 0, pcsFromRej = 0;
+      let pcsQty = 0, pcsPass = 0, pcsPassInit = 0, pcsRej = 0;
       (comps || []).forEach(c => {
         const iMode = (c.itemMode === 'set' || c.itemMode === 'aksesories') ? c.itemMode : 'pcs';
         const q = Math.max(0, Number(c.qty) || 0);
         const fg = Math.max(0, Number(c.fgEntered) || 0);
         const rej = Math.max(0, Number(c.qcReject) || 0);
         const fr = Math.max(0, Number(c.qcPassFromReject) || 0);
-        const hasSubs = Array.isArray(c.subProducts) && c.subProducts.length > 0;
         if (iMode === 'set') {
-          if (hasSubs) {
-            // Produk Set yang memiliki Sub Produk sudah merupakan 1 set utuh tersendiri -> dijumlahkan
-            standaloneSetCount++;
-            const sPass = Math.min(q, fg);
-            const sInit = Math.max(0, sPass - fr);
-            setQty += q;
-            setPass += sPass;
-            setPassInit += sInit;
-            setRej += Math.min(Math.max(0, q - sPass), rej);
-          } else {
-            const gName = String(c.itemGroup || 'Set 1').trim() || 'Set 1';
-            const gKey = gName.toLowerCase();
-            if (!setGroups.has(gKey)) setGroups.set(gKey, { name: gName, items: [] });
-            setGroups.get(gKey).items.push({ qty: q, fg, rej, fr, init: Math.max(0, fg - fr) });
-          }
+          setCount++;
+          const sPass = Math.min(q, fg);
+          const sInit = Math.max(0, sPass - fr);
+          setQty += q;
+          setPass += sPass;
+          setPassInit += sInit;
+          setRej += Math.min(Math.max(0, q - sPass), rej);
         } else {
           pcsQty += q;
-          pcsPass += Math.min(q, fg);
-          pcsPassInit += Math.max(0, Math.min(q, fg) - fr);
-          pcsRej += Math.min(Math.max(0, q - Math.min(q, fg)), rej);
-          pcsFromRej += fr;
+          const pPass = Math.min(q, fg);
+          const pInit = Math.max(0, pPass - fr);
+          pcsPass += pPass;
+          pcsPassInit += pInit;
+          pcsRej += Math.min(Math.max(0, q - pPass), rej);
         }
       });
-      setGroups.forEach(grp => {
-        if (!grp.items.length) return;
-        const gQty = Math.max(...grp.items.map(x => x.qty));
-        const gPass = Math.min(gQty, Math.min(...grp.items.map(x => x.fg)));
-        const gPassInit = Math.min(gQty, Math.min(...grp.items.map(x => x.init)));
-        const gRej = Math.min(Math.max(0, gQty - gPass), Math.max(...grp.items.map(x => x.rej)));
-        setQty += gQty;
-        setPass += gPass;
-        setPassInit += gPassInit;
-        setRej += gRej;
-      });
       return {
-        setGroupCount: setGroups.size + standaloneSetCount,
+        setGroupCount: setCount,
         setQty, pcsQty,
         totalQty: setQty + pcsQty,
         totalPass: setPass + pcsPass,
@@ -2965,7 +2945,7 @@
             const sisa = Math.max(0, target - c.fgEntered - c.qcReject);
             const itemBadge = isMixed
               ? (c.itemMode === 'set'
-                  ? ` <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-[9px] font-bold">${escJoAttr(c.itemGroup || 'Set 1')}</span>`
+                  ? ` <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 border border-blue-200 text-[9px] font-bold">Set</span>`
                   : c.itemMode === 'aksesories'
                     ? ` <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200 text-[9px] font-bold">Aksesories</span>`
                     : ` <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[9px] font-bold">Satuan</span>`)
@@ -3498,10 +3478,6 @@
                           <option value="aksesories" ${c.itemMode === 'aksesories' ? 'selected' : ''}>Aksesories</option>
                         </select>
                       </div>
-                      <div class="jo-comp-group-wrap ${c.itemMode === 'set' ? '' : 'hidden'} flex items-center gap-1 flex-1 min-w-[120px]">
-                        <span class="text-[10px] font-semibold text-slate-500">Grup Set</span>
-                        <input type="text" value="${escJoAttr(c.itemGroup || 'Set 1')}" placeholder="mis. Set 1 / Set Toga" class="jo-comp-group w-full px-2 py-1 bg-white border border-blue-200 rounded-lg text-[11px] font-semibold text-slate-800" />
-                      </div>
                     </div>
                     <div class="jo-comp-sub-wrap pl-6 pt-1.5 border-t border-slate-100 space-y-1.5">
                       <div class="flex items-center justify-between gap-2">
@@ -3622,7 +3598,7 @@
                 ? 'Rincian Produk Satuan'
                 : 'Rincian Produk dalam 1 Set';
           compDesc.innerHTML = isMixed
-            ? 'Atur tipe tiap produk (<strong>Set</strong>, <strong>Satuan</strong>, atau <strong>Aksesories</strong>). Produk bertipe <strong>Set</strong> dengan nama <strong>Grup Set</strong> sama dihitung sebagai 1 set.'
+            ? 'Atur tipe tiap produk (<strong>Set</strong>, <strong>Satuan</strong>, atau <strong>Aksesories</strong>). Setiap produk bertipe <strong>Set</strong> dihitung langsung sesuai Qty-nya.'
             : rawMode === 'aksesories'
               ? 'Masukkan nama aksesories dan jumlah <strong>Qty (pcs)</strong> per item.'
               : isPcs
@@ -3640,14 +3616,15 @@
             const subRowCount = row.querySelectorAll('.jo-sub-row').length;
             const hasSubInput = Array.from(row.querySelectorAll('.jo-sub-name')).some(el => String(el.value || '').trim().length > 0);
             const qWrap = row.querySelector('.jo-comp-qty-wrap');
-            if (qWrap) qWrap.classList.toggle('hidden', rawMode === 'set' && subRowCount === 0 && !hasSubInput);
+            const showCompQty = !(rawMode === 'set' && subRowCount === 0 && !hasSubInput);
+            if (qWrap) {
+              qWrap.classList.toggle('hidden', !showCompQty);
+              qWrap.style.display = showCompQty ? '' : 'none';
+            }
             const mWrap = row.querySelector('.jo-comp-mix-wrap');
             if (mWrap) mWrap.classList.toggle('hidden', !isMixed);
             const mSel = row.querySelector('.jo-comp-mode');
-            const gWrap = row.querySelector('.jo-comp-group-wrap');
-            const gInp = row.querySelector('.jo-comp-group');
             const itemMode = mSel ? mSel.value : 'pcs';
-            if (gWrap) gWrap.classList.toggle('hidden', !isMixed || itemMode !== 'set');
             const subWrap = row.querySelector('.jo-comp-sub-wrap');
             if (subWrap) subWrap.classList.toggle('hidden', !(rawMode === 'set' || (isMixed && itemMode === 'set')));
             row.querySelectorAll('.jo-sub-row .jo-sub-num').forEach((n, sIdx) => { n.textContent = `${sIdx + 1}.`; });
@@ -3665,7 +3642,6 @@
                 const subProdsLive = Array.from(row.querySelectorAll('.jo-sub-name')).map(el => String(el.value || '').trim()).filter(Boolean);
                 mixItems.push({
                   itemMode,
-                  itemGroup: itemMode === 'set' ? ((gInp && gInp.value.trim()) || 'Set 1') : '',
                   qty: qVal,
                   subProducts: subProdsLive
                 });
@@ -3677,7 +3653,7 @@
               const b = getJoMixedBreakdown(mixItems);
               mixedSummaryEl.classList.remove('hidden');
               mixedSummaryEl.innerHTML = `
-                <span>Ringkasan: <strong class="text-blue-900">${b.setQty.toLocaleString('id-ID')} set</strong> (${b.setGroupCount} grup) + <strong class="text-slate-900">${b.pcsQty.toLocaleString('id-ID')} pcs</strong></span>
+                <span>Ringkasan: <strong class="text-blue-900">${b.setQty.toLocaleString('id-ID')} set</strong> + <strong class="text-slate-900">${b.pcsQty.toLocaleString('id-ID')} pcs</strong></span>
                 <span class="px-2 py-0.5 rounded bg-blue-100 text-blue-900 font-bold">Total: ${b.totalQty.toLocaleString('id-ID')} unit</span>
               `;
               qtyInput.readOnly = hasAny;
@@ -3726,10 +3702,6 @@
                   <option value="aksesories">Aksesories</option>
                 </select>
               </div>
-              <div class="jo-comp-group-wrap hidden flex items-center gap-1 flex-1 min-w-[120px]">
-                <span class="text-[10px] font-semibold text-slate-500">Grup Set</span>
-                <input type="text" value="Set 1" placeholder="mis. Set 1 / Set Toga" class="jo-comp-group w-full px-2 py-1 bg-white border border-blue-200 rounded-lg text-[11px] font-semibold text-slate-800" />
-              </div>
             </div>
             <div class="jo-comp-sub-wrap pl-6 pt-1.5 border-t border-slate-100 space-y-1.5">
               <div class="flex items-center justify-between gap-2">
@@ -3760,6 +3732,11 @@
                 <button type="button" class="jo-sub-del px-1.5 py-0.5 rounded text-rose-500 hover:bg-rose-50 text-xs shrink-0" title="Hapus sub produk">✕</button>
               `;
               subList.appendChild(sRow);
+              const qWrapNow = subAdd.closest('.jo-comp-row')?.querySelector('.jo-comp-qty-wrap');
+              if (qWrapNow) {
+                qWrapNow.classList.remove('hidden');
+                qWrapNow.style.display = '';
+              }
               syncModeUi();
               sRow.querySelector('.jo-sub-name')?.focus();
             }
@@ -3802,16 +3779,12 @@
           const nf = row.querySelector('.jo-comp-name');
           const qf = row.querySelector('.jo-comp-qty');
           const mf = row.querySelector('.jo-comp-mode');
-          const gf = row.querySelector('.jo-comp-group');
           const cName = nf ? String(nf.value || '').trim() : '';
           if (!cName) return;
           const matched = prevComps.find(pc => pc.name.toLowerCase() === cName.toLowerCase());
           const cMode = isMixedMode
             ? ((mf && (mf.value === 'set' || mf.value === 'aksesories')) ? mf.value : 'pcs')
             : orderMode;
-          const cGroup = (isMixedMode && cMode === 'set')
-            ? ((gf && gf.value.trim()) || 'Set 1')
-            : '';
           const rawCompQty = Math.max(0, Number(qf ? qf.value : 0) || 0);
           const hasSubsInRow = Array.from(row.querySelectorAll('.jo-sub-name')).some(el => String(el.value || '').trim().length > 0);
           const cQty = (isMixedMode || isPerItemMode) ? rawCompQty : (hasSubsInRow && rawCompQty > 0 ? rawCompQty : qtyVal);
@@ -3830,7 +3803,6 @@
           }
           if (isMixedMode) {
             compObj.itemMode = cMode;
-            if (cGroup) compObj.itemGroup = cGroup;
           }
           newComponents.push(compObj);
         });
