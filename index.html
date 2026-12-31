@@ -137,6 +137,14 @@
     #roleGateModal {
       overscroll-behavior: contain;
     }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
   </style>
 </head>
 <body class="kotabi-bg text-slate-800 min-h-[100dvh] flex flex-col">
@@ -2688,6 +2696,8 @@
 
     function getJoMixedBreakdown(comps) {
       const setGroups = new Map();
+      let standaloneSetCount = 0;
+      let setQty = 0, setPass = 0, setPassInit = 0, setRej = 0;
       let pcsQty = 0, pcsPass = 0, pcsPassInit = 0, pcsRej = 0, pcsFromRej = 0;
       (comps || []).forEach(c => {
         const iMode = (c.itemMode === 'set' || c.itemMode === 'aksesories') ? c.itemMode : 'pcs';
@@ -2695,11 +2705,23 @@
         const fg = Math.max(0, Number(c.fgEntered) || 0);
         const rej = Math.max(0, Number(c.qcReject) || 0);
         const fr = Math.max(0, Number(c.qcPassFromReject) || 0);
+        const hasSubs = Array.isArray(c.subProducts) && c.subProducts.length > 0;
         if (iMode === 'set') {
-          const gName = String(c.itemGroup || 'Set 1').trim() || 'Set 1';
-          const gKey = gName.toLowerCase();
-          if (!setGroups.has(gKey)) setGroups.set(gKey, { name: gName, items: [] });
-          setGroups.get(gKey).items.push({ qty: q, fg, rej, fr, init: Math.max(0, fg - fr) });
+          if (hasSubs) {
+            // Produk Set yang memiliki Sub Produk sudah merupakan 1 set utuh tersendiri -> dijumlahkan
+            standaloneSetCount++;
+            const sPass = Math.min(q, fg);
+            const sInit = Math.max(0, sPass - fr);
+            setQty += q;
+            setPass += sPass;
+            setPassInit += sInit;
+            setRej += Math.min(Math.max(0, q - sPass), rej);
+          } else {
+            const gName = String(c.itemGroup || 'Set 1').trim() || 'Set 1';
+            const gKey = gName.toLowerCase();
+            if (!setGroups.has(gKey)) setGroups.set(gKey, { name: gName, items: [] });
+            setGroups.get(gKey).items.push({ qty: q, fg, rej, fr, init: Math.max(0, fg - fr) });
+          }
         } else {
           pcsQty += q;
           pcsPass += Math.min(q, fg);
@@ -2708,7 +2730,6 @@
           pcsFromRej += fr;
         }
       });
-      let setQty = 0, setPass = 0, setPassInit = 0, setRej = 0;
       setGroups.forEach(grp => {
         if (!grp.items.length) return;
         const gQty = Math.max(...grp.items.map(x => x.qty));
@@ -2721,7 +2742,7 @@
         setRej += gRej;
       });
       return {
-        setGroupCount: setGroups.size,
+        setGroupCount: setGroups.size + standaloneSetCount,
         setQty, pcsQty,
         totalQty: setQty + pcsQty,
         totalPass: setPass + pcsPass,
@@ -2832,6 +2853,11 @@
         jo.fgUnfinished = Math.max(0, jo.qcPass - jo.fgReady);
         return;
       }
+      const hasSubProds = comps.some(c => Array.isArray(c.subProducts) && c.subProducts.length > 0);
+      if (hasSubProds) {
+        const sumSetQty = comps.reduce((s, c) => s + Math.max(0, Number(c.qty) || 0), 0);
+        if (sumSetQty > 0) jo.qty = sumSetQty;
+      }
       const qtyOrd = Number(jo.qty) || 0;
       const setPass = Math.min(...comps.map(c => Math.max(0, Number(c.fgEntered) || 0)));
       const setPassInitial = Math.min(...comps.map(c => Math.max(0, (Number(c.fgEntered) || 0) - (Number(c.qcPassFromReject) || 0))));
@@ -2935,7 +2961,7 @@
       const comps = getJoComponents(jo);
       const rows = comps.length > 0
         ? comps.map((c, idx) => {
-            const target = (isMixed || isPcs) ? (Number(c.qty) || 0) : qtyOrd;
+            const target = (isMixed || isPcs || (Array.isArray(c.subProducts) && c.subProducts.length > 0 && Number(c.qty) > 0)) ? (Number(c.qty) || 0) : qtyOrd;
             const sisa = Math.max(0, target - c.fgEntered - c.qcReject);
             const itemBadge = isMixed
               ? (c.itemMode === 'set'
@@ -3604,13 +3630,17 @@
                 : 'Masukkan nama komponen produk dalam 1 set. Di dashboard tetap dihitung global per <strong>set</strong>.';
           const rows = Array.from(compList.querySelectorAll('.jo-comp-row'));
           let sum = 0;
+          let setSubSum = 0;
+          let hasSetSub = false;
           let hasAny = false;
           const mixItems = [];
           rows.forEach((row, idx) => {
             const num = row.querySelector('.jo-comp-num');
             if (num) num.textContent = `${idx + 1}.`;
+            const subRowCount = row.querySelectorAll('.jo-sub-row').length;
+            const hasSubInput = Array.from(row.querySelectorAll('.jo-sub-name')).some(el => String(el.value || '').trim().length > 0);
             const qWrap = row.querySelector('.jo-comp-qty-wrap');
-            if (qWrap) qWrap.classList.toggle('hidden', rawMode === 'set');
+            if (qWrap) qWrap.classList.toggle('hidden', rawMode === 'set' && subRowCount === 0 && !hasSubInput);
             const mWrap = row.querySelector('.jo-comp-mix-wrap');
             if (mWrap) mWrap.classList.toggle('hidden', !isMixed);
             const mSel = row.querySelector('.jo-comp-mode');
@@ -3623,15 +3653,21 @@
             row.querySelectorAll('.jo-sub-row .jo-sub-num').forEach((n, sIdx) => { n.textContent = `${sIdx + 1}.`; });
             const nf = row.querySelector('.jo-comp-name');
             const qf = row.querySelector('.jo-comp-qty');
+            const qVal = Math.max(0, Number(qf ? qf.value : 0) || 0);
+            if (rawMode === 'set' && (subRowCount > 0 || hasSubInput)) {
+              hasSetSub = true;
+              setSubSum += qVal;
+            }
             if (nf && nf.value.trim()) {
               hasAny = true;
-              const qVal = Math.max(0, Number(qf ? qf.value : 0) || 0);
               if (isPcs) sum += qVal;
               if (isMixed) {
+                const subProdsLive = Array.from(row.querySelectorAll('.jo-sub-name')).map(el => String(el.value || '').trim()).filter(Boolean);
                 mixItems.push({
                   itemMode,
                   itemGroup: itemMode === 'set' ? ((gInp && gInp.value.trim()) || 'Set 1') : '',
-                  qty: qVal
+                  qty: qVal,
+                  subProducts: subProdsLive
                 });
               }
             }
@@ -3657,8 +3693,14 @@
             qtyInput.classList.toggle('bg-slate-100', hasAny);
             if (hasAny) qtyInput.value = String(sum);
           } else if (!isMixed) {
-            qtyInput.readOnly = false;
-            qtyInput.classList.remove('bg-slate-100');
+            if (hasSetSub) {
+              qtyInput.readOnly = true;
+              qtyInput.classList.add('bg-slate-100');
+              qtyInput.value = String(setSubSum);
+            } else {
+              qtyInput.readOnly = false;
+              qtyInput.classList.remove('bg-slate-100');
+            }
           }
         }
 
@@ -3770,7 +3812,9 @@
           const cGroup = (isMixedMode && cMode === 'set')
             ? ((gf && gf.value.trim()) || 'Set 1')
             : '';
-          const cQty = (isMixedMode || isPerItemMode) ? Math.max(0, Number(qf ? qf.value : 0) || 0) : qtyVal;
+          const rawCompQty = Math.max(0, Number(qf ? qf.value : 0) || 0);
+          const hasSubsInRow = Array.from(row.querySelectorAll('.jo-sub-name')).some(el => String(el.value || '').trim().length > 0);
+          const cQty = (isMixedMode || isPerItemMode) ? rawCompQty : (hasSubsInRow && rawCompQty > 0 ? rawCompQty : qtyVal);
           const subProducts = Array.from(row.querySelectorAll('.jo-sub-name'))
             .map(el => String(el.value || '').trim())
             .filter(Boolean);
@@ -3801,6 +3845,10 @@
           const sumPcs = newComponents.reduce((s, c) => s + (Number(c.qty) || 0), 0);
           if (sumPcs <= 0) return showToast('Isi Qty (Pcs) minimal pada salah satu produk');
           qtyVal = sumPcs;
+        } else if (orderMode === 'set' && newComponents.some(c => Array.isArray(c.subProducts) && c.subProducts.length > 0)) {
+          const sumSet = newComponents.reduce((s, c) => s + (Number(c.qty) || 0), 0);
+          if (sumSet <= 0) return showToast('Isi Qty minimal pada produk yang memiliki Sub Produk');
+          qtyVal = sumSet;
         }
         const autoProduct = newComponents.map(c => formatJoCompDisplay(c)).join(', ');
         let finalJoId = fd.get('id').trim();
@@ -13387,6 +13435,19 @@
       });
     }
 
+    // Cegah perubahan angka pada semua input[type="number"] saat mouse discroll
+    document.addEventListener('wheel', () => {
+      const ae = document.activeElement;
+      if (ae && ae.tagName === 'INPUT' && ae.type === 'number') {
+        ae.blur();
+      }
+    }, { passive: true });
+    document.addEventListener('keydown', e => {
+      const ae = e.target;
+      if (ae && ae.tagName === 'INPUT' && ae.type === 'number' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        e.preventDefault();
+      }
+    });
   </script>
   <!-- Overlay jika sesi di-kick oleh Admin -->
   <div id="kickedOverlay" class="fixed inset-0 z-[9999] hidden bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-6">
