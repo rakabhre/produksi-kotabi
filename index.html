@@ -286,6 +286,36 @@
         </span>
         <i data-lucide="lock" class="w-3.5 h-3.5 text-amber-300/80 shrink-0" title="Admin (Penuh) & Owner (Lihat Saja)"></i>
       </button>
+      <div id="navKeuanganGroup">
+        <button type="button" id="btnToggleKeuanganMenu" aria-expanded="false" class="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl text-sm font-medium text-left text-blue-100 hover:bg-white/10 hover:text-white transition">
+          <span class="flex items-center gap-3">
+            <i data-lucide="landmark" class="w-4 h-4 shrink-0 text-amber-300"></i>
+            <span>Keuangan</span>
+          </span>
+          <span class="flex items-center gap-1.5">
+            <i data-lucide="lock" class="w-3.5 h-3.5 text-amber-300/90 shrink-0" title="Khusus Admin"></i>
+            <i id="keuanganMenuChevron" data-lucide="chevron-down" class="w-4 h-4 text-blue-200 transition-transform duration-200"></i>
+          </span>
+        </button>
+        <div id="keuanganSubMenu" class="hidden mt-1 ml-4 pl-3 border-l border-amber-300/35 space-y-1">
+          <button data-tab="keu_kasbesar" class="nav-tab tab-inactive w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition">
+            <i data-lucide="vault" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Kas Besar</span>
+          </button>
+          <button data-tab="keu_kaskecil" class="nav-tab tab-inactive w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition">
+            <i data-lucide="coins" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Kas Kecil</span>
+          </button>
+          <button data-tab="keu_ops" class="nav-tab tab-inactive w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition">
+            <i data-lucide="receipt" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Biaya Operasional</span>
+          </button>
+          <button data-tab="keu_harian" class="nav-tab tab-inactive w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left transition">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Laporan Harian</span>
+          </button>
+        </div>
+      </div>
     </nav>
     <div class="border-t border-white/15 p-3">
       <div class="mb-2">
@@ -1437,6 +1467,371 @@
         </div>
       </div>
     </section>
+
+    <!-- KEUANGAN 1: KAS BESAR (KHUSUS ADMIN) -->
+    <section id="view-keu_kasbesar" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span>Keuangan — Kas Besar</span>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-amber-100 text-amber-800 border border-amber-300">Khusus Admin</span>
+          </h2>
+          <p class="text-xs text-slate-500">Catat pemasukan &amp; pengeluaran Kas Besar lengkap dengan rincian keluar dari rekening mana dan masuk ke rekening mana.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openKeuAccountsModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition">
+            <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+            <span>Kelola Rekening</span>
+          </button>
+          <button type="button" onclick="openKeuOpeningModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 rounded-lg transition">
+            <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+            <span>Atur Saldo Awal</span>
+          </button>
+          <button type="button" onclick="exportKeuExcel('kasbesar')" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg transition">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+            <span>Ekspor Excel</span>
+          </button>
+          <button type="button" onclick="openKeuTxModal('Kas Besar')" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-blue-900 hover:bg-blue-800 rounded-lg shadow-sm transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Input Kas Besar</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="keuKbStats" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Buku Mutasi Kas Besar</h3>
+            <p class="text-[11px] text-slate-500">Transfer ke rekening Kas Kecil otomatis membuat pemasukan berpasangan di Kas Kecil.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="keuKbMonth" type="month" onchange="renderKeuKasBesar()" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 font-medium text-slate-700" />
+            <select id="keuKbTypeFilter" onchange="renderKeuKasBesar()" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 font-medium text-slate-700">
+              <option value="all">Semua Jenis</option>
+              <option value="Masuk">Pemasukan (Debit)</option>
+              <option value="Keluar">Pengeluaran (Kredit)</option>
+            </select>
+            <input id="keuKbSearch" type="text" oninput="renderKeuKasBesar()" placeholder="Cari keterangan / rekening..." class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white w-48 focus:outline-none focus:ring-2 focus:ring-blue-600" />
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 whitespace-nowrap">
+                <th class="py-3 px-3">No</th>
+                <th class="py-3 px-3">Tanggal</th>
+                <th class="py-3 px-3">No. Jurnal</th>
+                <th class="py-3 px-3">Jenis</th>
+                <th class="py-3 px-3">Keterangan</th>
+                <th class="py-3 px-3">Keluar Dari Rekening</th>
+                <th class="py-3 px-3">Masuk Ke Rekening</th>
+                <th class="py-3 px-3 text-right">Debit (Masuk)</th>
+                <th class="py-3 px-3 text-right">Kredit (Keluar)</th>
+                <th class="py-3 px-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="keuKbTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+            <tfoot id="keuKbTableFoot" class="bg-slate-50 border-t-2 border-slate-200 text-xs font-bold"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- KEUANGAN 2: KAS KECIL (KHUSUS ADMIN) -->
+    <section id="view-keu_kaskecil" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span>Keuangan — Kas Kecil</span>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-amber-100 text-amber-800 border border-amber-300">Khusus Admin</span>
+          </h2>
+          <p class="text-xs text-slate-500">Mutasi pemasukan &amp; pengeluaran Kas Kecil beserta jurnal rincian otomatis untuk setiap biaya operasional yang sumber dananya dari Kas Kecil.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openKeuAccountsModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg transition">
+            <i data-lucide="building-2" class="w-3.5 h-3.5"></i>
+            <span>Kelola Rekening</span>
+          </button>
+          <button type="button" onclick="openKeuOpeningModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 rounded-lg transition">
+            <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+            <span>Atur Saldo Awal</span>
+          </button>
+          <button type="button" onclick="exportKeuExcel('kaskecil')" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg transition">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+            <span>Ekspor Excel</span>
+          </button>
+          <button type="button" onclick="openKeuTxModal('Kas Kecil')" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-teal-700 hover:bg-teal-600 rounded-lg shadow-sm transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Input Kas Kecil</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="keuKkStats" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <div class="bg-white rounded-xl border border-teal-200 shadow-sm overflow-hidden">
+        <div class="p-4 bg-teal-50/60 border-b border-teal-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-teal-950 flex items-center gap-2">
+              <i data-lucide="book-open-check" class="w-4 h-4 text-teal-700"></i>
+              <span>Arus Kas Kecil &amp; Jurnal Otomatis (Termasuk Pengajuan PC)</span>
+            </h3>
+            <p class="text-[11px] text-teal-800/80">Jurnal otomatis dari Biaya Operasional yang terhubung dengan Pengajuan Belanja PC langsung digabung di dalam arus kas kecil ini.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="keuKkJournalBadge" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-teal-100 text-teal-900 border border-teal-300">0 Jurnal Ops/PC</span>
+            <input id="keuKkMonth" type="month" onchange="renderKeuKasKecil()" class="px-2.5 py-1.5 text-xs border border-teal-200 rounded-lg bg-white font-medium text-slate-700" />
+            <select id="keuKkTypeFilter" onchange="renderKeuKasKecil()" class="px-2.5 py-1.5 text-xs border border-teal-200 rounded-lg bg-white font-medium text-slate-700">
+              <option value="all">Semua Arus Kas</option>
+              <option value="Masuk">Pemasukan (Debit)</option>
+              <option value="Keluar">Pengeluaran (Kredit)</option>
+              <option value="ops_pc">Biaya Ops &amp; Pengajuan PC (Berjurnal)</option>
+            </select>
+            <input id="keuKkSearch" type="text" oninput="renderKeuKasKecil()" placeholder="Cari keterangan / rekening / jurnal..." class="px-3 py-1.5 text-xs border border-teal-200 rounded-lg bg-white w-52 focus:outline-none focus:ring-2 focus:ring-teal-600" />
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 whitespace-nowrap">
+                <th class="py-3 px-3">No</th>
+                <th class="py-3 px-3">Tanggal</th>
+                <th class="py-3 px-3">No. Jurnal &amp; Rincian Jurnal Otomatis</th>
+                <th class="py-3 px-3">Jenis &amp; Sumber</th>
+                <th class="py-3 px-3">Keterangan</th>
+                <th class="py-3 px-3">Masuk Dari / Keluar Dari</th>
+                <th class="py-3 px-3">Masuk Ke / Tujuan</th>
+                <th class="py-3 px-3 text-right">Debit (Masuk)</th>
+                <th class="py-3 px-3 text-right">Kredit (Keluar)</th>
+                <th class="py-3 px-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="keuKkTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
+            <tfoot id="keuKkTableFoot" class="bg-teal-50/70 border-t-2 border-teal-300 text-xs font-bold"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- KEUANGAN 3: BIAYA OPERASIONAL (KHUSUS ADMIN) -->
+    <section id="view-keu_ops" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span>Keuangan — Biaya Operasional</span>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-amber-100 text-amber-800 border border-amber-300">Khusus Admin</span>
+          </h2>
+          <p class="text-xs text-slate-500">Konfirmasi data dari Pengajuan Belanja untuk masuk ke Biaya Operasional &amp; lihat laporan terpisah berdasarkan rekening sumber (Kas Besar vs Kas Kecil).</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="keuOpsMonth" type="month" onchange="renderKeuOps()" class="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-slate-50 font-medium text-slate-700" />
+          <button type="button" onclick="exportKeuExcel('ops')" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg transition">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+            <span>Ekspor Excel</span>
+          </button>
+          <button type="button" onclick="openKeuOpsManualModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg shadow-sm transition">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Input Biaya Ops Manual</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="keuOpsStats" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+
+      <!-- ANTREAN PENGAJUAN BELANJA -->
+      <div class="bg-white rounded-xl border border-indigo-200 shadow-sm overflow-hidden">
+        <div class="p-4 bg-indigo-50/60 border-b border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-indigo-950 flex items-center gap-2">
+              <i data-lucide="shopping-cart" class="w-4 h-4 text-indigo-700"></i>
+              <span>Antrean dari Pengajuan Belanja (Konfirmasi → Biaya Operasional)</span>
+            </h3>
+            <p class="text-[11px] text-indigo-800/80">Klik tombol <strong>Konfirmasi → Biaya Ops</strong> untuk memilih nominal, rekening pengeluar (Kas Besar / Kas Kecil), dan otomatis mencatat mutasi &amp; jurnal.</p>
+          </div>
+          <select id="keuOpsQueueFilter" onchange="renderKeuOps()" class="px-2.5 py-1.5 text-xs border border-indigo-200 rounded-lg bg-white font-medium text-indigo-900">
+            <option value="pending">Belum Dikonfirmasi</option>
+            <option value="acc">ACC / Terbeli (Belum Konfirmasi)</option>
+            <option value="all">Semua Pengajuan</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 whitespace-nowrap">
+                <th class="py-2.5 px-3">Tanggal</th>
+                <th class="py-2.5 px-3">Rincian Barang Belanja</th>
+                <th class="py-2.5 px-3">PIC / Pengaju</th>
+                <th class="py-2.5 px-3">Status</th>
+                <th class="py-2.5 px-3">Terbeli</th>
+                <th class="py-2.5 px-3">Foto Nota</th>
+                <th class="py-2.5 px-3 text-right">Konfirmasi</th>
+              </tr>
+            </thead>
+            <tbody id="keuOpsQueueBody" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- LAPORAN TERPISAH: KAS BESAR -->
+      <div class="bg-white rounded-xl border border-blue-200 shadow-sm overflow-hidden">
+        <div class="p-4 bg-blue-50/60 border-b border-blue-200 flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-blue-950">Laporan Biaya Operasional — Sumber Rekening: Kas Besar</h3>
+            <p class="text-[11px] text-blue-800/80">Seluruh biaya operasional yang dibayarkan melalui rekening Kas Besar.</p>
+          </div>
+          <span id="keuOpsKbBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-900 border border-blue-300">Rp 0</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 whitespace-nowrap">
+                <th class="py-2.5 px-3">No</th>
+                <th class="py-2.5 px-3">Tanggal</th>
+                <th class="py-2.5 px-3">No. Jurnal</th>
+                <th class="py-2.5 px-3">Kategori</th>
+                <th class="py-2.5 px-3">Uraian / Barang</th>
+                <th class="py-2.5 px-3">Rekening Pengeluar</th>
+                <th class="py-2.5 px-3">Penerima / Tujuan</th>
+                <th class="py-2.5 px-3 text-right">Nominal</th>
+                <th class="py-2.5 px-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="keuOpsKbBody" class="divide-y divide-slate-100 text-xs"></tbody>
+            <tfoot id="keuOpsKbFoot" class="bg-blue-50/50 border-t-2 border-blue-200 text-xs font-bold"></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- LAPORAN TERPISAH: KAS KECIL -->
+      <div class="bg-white rounded-xl border border-teal-200 shadow-sm overflow-hidden">
+        <div class="p-4 bg-teal-50/60 border-b border-teal-200 flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-teal-950">Laporan Biaya Operasional — Sumber Rekening: Kas Kecil</h3>
+            <p class="text-[11px] text-teal-800/80">Seluruh biaya operasional yang dibayarkan melalui rekening Kas Kecil (otomatis masuk jurnal Kas Kecil).</p>
+          </div>
+          <span id="keuOpsKkBadge" class="px-2.5 py-1 rounded-full text-xs font-bold bg-teal-100 text-teal-900 border border-teal-300">Rp 0</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 whitespace-nowrap">
+                <th class="py-2.5 px-3">No</th>
+                <th class="py-2.5 px-3">Tanggal</th>
+                <th class="py-2.5 px-3">No. Jurnal</th>
+                <th class="py-2.5 px-3">Kategori</th>
+                <th class="py-2.5 px-3">Uraian / Barang</th>
+                <th class="py-2.5 px-3">Rekening Pengeluar</th>
+                <th class="py-2.5 px-3">Penerima / Tujuan</th>
+                <th class="py-2.5 px-3 text-right">Nominal</th>
+                <th class="py-2.5 px-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="keuOpsKkBody" class="divide-y divide-slate-100 text-xs"></tbody>
+            <tfoot id="keuOpsKkFoot" class="bg-teal-50/50 border-t-2 border-teal-200 text-xs font-bold"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- KEUANGAN 4: LAPORAN HARIAN & ARUS KAS (KHUSUS ADMIN) -->
+    <section id="view-keu_harian" class="hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+            <span>Keuangan — Laporan Harian &amp; Arus Kas</span>
+            <span class="px-2 py-0.5 text-[10px] font-bold uppercase rounded-full bg-amber-100 text-amber-800 border border-amber-300">Khusus Admin</span>
+          </h2>
+          <p class="text-xs text-slate-500">Ringkasan saldo harian Kas Besar &amp; Kas Kecil dalam satu tabel beserta Grand Total, diikuti arus kas harian otomatis lengkap dengan jurnal dan nominalnya.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" onclick="openKeuOpeningModal()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-indigo-800 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 rounded-lg transition">
+            <i data-lucide="sliders" class="w-3.5 h-3.5"></i>
+            <span>Saldo Awal</span>
+          </button>
+          <button type="button" onclick="exportKeuExcel('harian')" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 rounded-lg transition">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+            <span>Ekspor Excel</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- FILTER PERIODE LAPORAN HARIAN -->
+      <div class="bg-white rounded-xl border border-slate-200 p-4 flex flex-wrap items-end gap-3 shadow-sm">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Dari Tanggal</label>
+          <input id="keuHarianStart" type="date" onchange="renderKeuHarian()" class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50 font-medium text-slate-800" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Sampai Tanggal</label>
+          <input id="keuHarianEnd" type="date" onchange="renderKeuHarian()" class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50 font-medium text-slate-800" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Filter Rekening Sumber (Arus Kas)</label>
+          <select id="keuHarianAccountFilter" onchange="renderKeuHarian()" class="px-3 py-1.5 text-xs border border-slate-300 rounded-lg bg-slate-50 font-medium text-slate-800">
+            <option value="all">Semua Rekening</option>
+          </select>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button type="button" onclick="setKeuHarianPreset('today')" class="px-3 py-1.5 text-xs font-semibold bg-slate-900 text-white rounded-lg hover:bg-slate-800 transition">Hari Ini</button>
+          <button type="button" onclick="setKeuHarianPreset('month')" class="px-3 py-1.5 text-xs font-semibold bg-blue-50 text-blue-900 border border-blue-200 rounded-lg hover:bg-blue-100 transition">Bulan Ini</button>
+        </div>
+      </div>
+
+      <!-- TABEL 1: LAPORAN HARIAN GABUNGAN + GRAND TOTAL -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Tabel Laporan Kas Harian (Kas Besar &amp; Kas Kecil)</h3>
+            <p id="keuHarianSubtitle" class="text-[11px] text-slate-500">Periode aktif</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-900 text-white text-xs font-semibold whitespace-nowrap">
+                <th class="py-3 px-4">Rekening Kas</th>
+                <th class="py-3 px-4 text-right">Saldo Awal</th>
+                <th class="py-3 px-4 text-right">Debit (Uang Masuk)</th>
+                <th class="py-3 px-4 text-right">Kredit (Uang Keluar)</th>
+                <th class="py-3 px-4 text-right">Saldo Akhir</th>
+              </tr>
+            </thead>
+            <tbody id="keuHarianSummaryBody" class="divide-y divide-slate-200 text-sm"></tbody>
+            <tfoot id="keuHarianSummaryFoot" class="bg-amber-50 border-t-2 border-amber-400 text-sm font-extrabold text-slate-900"></tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- TABEL 2: ARUS KAS PER HARI BERDASARKAN REKENING SUMBER & JURNAL OTOMATIS -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Arus Kas Per Hari Berdasarkan Rekening Sumber (Otomatis)</h3>
+            <p class="text-[11px] text-slate-500">Dirinci per hari berdasarkan uang masuk &amp; keluar lengkap dengan nomor jurnal, akun debit/kredit, nominal, subtotal harian, dan grand total.</p>
+          </div>
+          <span id="keuHarianCfBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-800 border border-slate-300">0 Transaksi</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 whitespace-nowrap">
+                <th class="py-2.5 px-3">Tanggal</th>
+                <th class="py-2.5 px-3">Rekening Sumber</th>
+                <th class="py-2.5 px-3">Kas</th>
+                <th class="py-2.5 px-3">No. Jurnal &amp; Rincian Jurnal</th>
+                <th class="py-2.5 px-3">Keterangan / Aliran Rekening</th>
+                <th class="py-2.5 px-3 text-right">Uang Masuk (Debit)</th>
+                <th class="py-2.5 px-3 text-right">Uang Keluar (Kredit)</th>
+              </tr>
+            </thead>
+            <tbody id="keuHarianCashflowBody" class="divide-y divide-slate-100 text-xs"></tbody>
+            <tfoot id="keuHarianCashflowFoot" class="bg-amber-50 border-t-2 border-amber-400 text-xs font-extrabold text-slate-900"></tfoot>
+          </table>
+        </div>
+      </div>
+    </section>
   </main>
 
   <!-- Toast -->
@@ -1558,6 +1953,9 @@
       materialLogs: [],
       kasBesarStart: 0,
       kasKecilStart: 0,
+      financeStartDate: '',
+      financeAccounts: [],
+      opsExpenses: [],
       financeLogs: [],
       tailorLogs: [],
       shoppingRequests: [],
@@ -1682,6 +2080,9 @@
         materialLogs: Array.isArray(obj.materialLogs) ? obj.materialLogs : [],
         kasBesarStart: Number(obj.kasBesarStart) || 0,
         kasKecilStart: Number(obj.kasKecilStart) || 0,
+        financeStartDate: obj.financeStartDate ? String(obj.financeStartDate) : '',
+        financeAccounts: Array.isArray(obj.financeAccounts) ? obj.financeAccounts : [],
+        opsExpenses: Array.isArray(obj.opsExpenses) ? obj.opsExpenses : [],
         financeLogs: Array.isArray(obj.financeLogs) ? obj.financeLogs : [],
         tailorLogs: Array.isArray(obj.tailorLogs) ? obj.tailorLogs : [],
         joAuditLogs: Array.isArray(obj.joAuditLogs) ? obj.joAuditLogs : [],
@@ -2408,7 +2809,7 @@
     };
     let pendingRole = '';
 
-    const ALL_TABS = ['joborder', 'berjalan', 'gudangbarang', 'kalender', 'bulanan', 'tahunan', 'perfpic', 'selesai', 'control', 'kpileader', 'kpipic', 'kpipc', 'hpp', 'slipgaji'];
+    const ALL_TABS = ['joborder', 'berjalan', 'gudangbarang', 'kalender', 'bulanan', 'tahunan', 'perfpic', 'selesai', 'control', 'kpileader', 'kpipic', 'kpipc', 'hpp', 'slipgaji', 'keu_kasbesar', 'keu_kaskecil', 'keu_ops', 'keu_harian'];
     const ROLE_PERMISSIONS = {
       'Admin': {
         tabs: ALL_TABS,
@@ -2417,13 +2818,13 @@
         canAdminData: true
       },
       'Owner': {
-        tabs: ALL_TABS,
+        tabs: ALL_TABS.filter(t => !t.startsWith('keu_')),
         defaultTab: 'tahunan',
         canExport: false,
         canAdminData: false
       },
       'HR': {
-        tabs: ALL_TABS,
+        tabs: ALL_TABS.filter(t => !t.startsWith('keu_')),
         defaultTab: 'kpileader',
         canExport: false,
         canAdminData: false
@@ -2494,6 +2895,13 @@
         sp.classList.add('hidden');
         document.getElementById('btnToggleSidebarSettings')?.setAttribute('aria-expanded', 'false');
       }
+      const kSub = document.getElementById('keuanganSubMenu');
+      const kBtn = document.getElementById('btnToggleKeuanganMenu');
+      if (kBtn) kBtn.classList.toggle('opacity-45', !isAdminRole());
+      if (kSub && !isAdminRole()) {
+        kSub.classList.add('hidden');
+        kBtn?.setAttribute('aria-expanded', 'false');
+      }
 
       const expBtn = document.getElementById('btnExportExcel');
       if (expBtn) expBtn.classList.toggle('hidden', !isAdminRole());
@@ -2552,7 +2960,11 @@
           kpileader: 'KPI — KPI Leader',
           kpipic: 'KPI — KPI PIC',
           kpipc: 'KPI — KPI PC',
-          slipgaji: 'Slip Gaji Karyawan KPC'
+          slipgaji: 'Slip Gaji Karyawan KPC',
+          keu_kasbesar: 'Keuangan — Kas Besar',
+          keu_kaskecil: 'Keuangan — Kas Kecil',
+          keu_ops: 'Keuangan — Biaya Operasional',
+          keu_harian: 'Keuangan — Laporan Harian & Arus Kas'
         };
         pageLbl.textContent = subLabels[tab] || activeBtn.textContent.trim();
       }
@@ -2578,6 +2990,14 @@
         if (kpiProdBtn) kpiProdBtn.setAttribute('aria-expanded', 'true');
         if (kpiProdChev) kpiProdChev.classList.add('rotate-180');
       }
+      if (['keu_kasbesar', 'keu_kaskecil', 'keu_ops', 'keu_harian'].includes(tab)) {
+        const keuSub = document.getElementById('keuanganSubMenu');
+        const keuBtn = document.getElementById('btnToggleKeuanganMenu');
+        const keuChev = document.getElementById('keuanganMenuChevron');
+        if (keuSub) keuSub.classList.remove('hidden');
+        if (keuBtn) keuBtn.setAttribute('aria-expanded', 'true');
+        if (keuChev) keuChev.classList.add('rotate-180');
+      }
       if (typeof closeSidebarDrawer === 'function') closeSidebarDrawer();
       renderCurrentTab();
     }
@@ -2599,6 +3019,10 @@
       if (activeTab === 'kpipic') renderKpiPicDashboard();
       if (activeTab === 'hpp' && canViewHpp()) renderHppDashboard();
       if (activeTab === 'slipgaji' && canViewSlipGaji()) renderSlipGajiDashboard();
+      if (activeTab === 'keu_kasbesar' && isAdminRole()) renderKeuKasBesar();
+      if (activeTab === 'keu_kaskecil' && isAdminRole()) renderKeuKasKecil();
+      if (activeTab === 'keu_ops' && isAdminRole()) renderKeuOps();
+      if (activeTab === 'keu_harian' && isAdminRole()) renderKeuHarian();
 
       lucide.createIcons();
     }
@@ -3526,11 +3950,12 @@
           ${jo && isAdminRole() ? `
           <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
             <p class="text-[11px] font-bold text-amber-950">Tanggal Aktual (Khusus Admin)</p>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div><label class="block text-xs font-medium text-amber-900 mb-1">Aktual Selesai Produksi</label><input name="actualFinish" type="date" value="${jo.actualFinish || ''}" class="w-full px-3 py-2 bg-white border border-amber-300 rounded-lg text-sm" /></div>
               <div><label class="block text-xs font-medium text-amber-900 mb-1">Aktual Siap Delivery</label><input name="actualDelivery" type="date" value="${jo.actualDelivery || ''}" class="w-full px-3 py-2 bg-white border border-amber-300 rounded-lg text-sm" /></div>
+              <div><label class="block text-xs font-medium text-amber-900 mb-1">Aktual Terkirim</label><input name="shippedDate" type="date" value="${jo.shippedDate || ''}" class="w-full px-3 py-2 bg-white border border-amber-300 rounded-lg text-sm" /></div>
             </div>
-            <p class="text-[10px] text-amber-800">Aktual Selesai Produksi otomatis terbit saat ada barang Lolos QC, dan dapat diedit manual oleh Admin.</p>
+            <p class="text-[10px] text-amber-800">Tanggal aktual (Selesai Produksi, Siap Delivery, &amp; Terkirim) dapat diedit manual oleh Admin.</p>
           </div>
           ` : ''}
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
@@ -3872,6 +4297,14 @@
           deadline: fd.get('deadlineDelivery'),
           actualFinish: (jo && isAdminRole() && fd.has('actualFinish')) ? String(fd.get('actualFinish') || '').trim() : (jo ? (jo.actualFinish || '') : ''),
           actualDelivery: (jo && isAdminRole() && fd.has('actualDelivery')) ? String(fd.get('actualDelivery') || '').trim() : (jo ? (jo.actualDelivery || '') : ''),
+          shippedDate: (jo && isAdminRole() && fd.has('shippedDate')) ? String(fd.get('shippedDate') || '').trim() : (jo ? (jo.shippedDate || '') : ''),
+          shipped: (() => {
+            if (jo && isAdminRole() && fd.has('shippedDate')) {
+              const sd = String(fd.get('shippedDate') || '').trim();
+              return sd ? true : !!jo.shipped;
+            }
+            return jo ? !!jo.shipped : false;
+          })(),
           onTimeDelivery: (() => {
             const actDel = (jo && isAdminRole() && fd.has('actualDelivery')) ? String(fd.get('actualDelivery') || '').trim() : (jo ? (jo.actualDelivery || '') : '');
             const dlDel = String(fd.get('deadlineDelivery') || '').trim();
@@ -8041,6 +8474,9 @@
               </td>
               <td class="py-2.5 px-4 whitespace-nowrap">
                 <span class="inline-flex px-2.5 py-0.5 text-[10px] font-bold rounded-full ${pcShopStatusBadge(stNorm)}">${stLabel}</span>
+                ${(isAdminRole() && ((data.opsExpenses || []).some(e => e.shopReqId === s.id) || s.opsConfirmed))
+                  ? `<span class="mt-1 inline-flex px-2 py-0.5 text-[9px] font-bold rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">✓ Masuk Biaya Ops</span>`
+                  : (isAdminRole() ? `<button type="button" onclick="openConfirmShopToOpsModal('${s.id}')" class="mt-1 block px-2 py-0.5 text-[9px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 transition">→ Biaya Ops</button>` : '')}
                 ${valInfo}
               </td>
               ${showShopValCol ? `
@@ -13949,6 +14385,20 @@
         if (kpiMenuChevron) kpiMenuChevron.classList.toggle('rotate-180', !isHidden);
       });
     }
+    const btnToggleKeuanganMenu = document.getElementById('btnToggleKeuanganMenu');
+    const keuanganSubMenu = document.getElementById('keuanganSubMenu');
+    const keuanganMenuChevron = document.getElementById('keuanganMenuChevron');
+    if (btnToggleKeuanganMenu && keuanganSubMenu) {
+      btnToggleKeuanganMenu.addEventListener('click', () => {
+        if (!isAdminRole()) {
+          showNoAccessPopup('Menu <strong>Keuangan</strong> (Kas Besar, Kas Kecil, Biaya Operasional, dan Laporan Harian) hanya dapat diakses oleh <strong>Admin</strong>.');
+          return;
+        }
+        const isHidden = keuanganSubMenu.classList.toggle('hidden');
+        btnToggleKeuanganMenu.setAttribute('aria-expanded', String(!isHidden));
+        if (keuanganMenuChevron) keuanganMenuChevron.classList.toggle('rotate-180', !isHidden);
+      });
+    }
     const btnToggleKpiProdMenu = document.getElementById('btnToggleKpiProdMenu');
     const kpiProdSubMenu = document.getElementById('kpiProdSubMenu');
     const kpiProdMenuChevron = document.getElementById('kpiProdMenuChevron');
@@ -14268,6 +14718,1303 @@
       if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
     }
     // === END IN-APP ROLE NOTIFICATIONS ===
+
+
+    // ============== MODUL KEUANGAN (KHUSUS ADMIN) ==============
+    const KEU_DEFAULT_ACCOUNTS = [
+      { id: 'ACC-KB-BCA', name: 'Kas Besar - BCA', kas: 'Kas Besar' },
+      { id: 'ACC-KB-MDR', name: 'Kas Besar - Mandiri', kas: 'Kas Besar' },
+      { id: 'ACC-KB-TUN', name: 'Kas Besar - Tunai', kas: 'Kas Besar' },
+      { id: 'ACC-KK-TUN', name: 'Kas Kecil - Tunai', kas: 'Kas Kecil' },
+      { id: 'ACC-KK-BNK', name: 'Kas Kecil - Bank', kas: 'Kas Kecil' }
+    ];
+    const KEU_CATS_MASUK = ['DP Awal', 'Pelunasan JO', 'Penjualan Lain', 'Top Up Kas Kecil', 'Modal / Setoran', 'Lainnya'];
+    const KEU_CATS_KELUAR = ['Biaya Operasional', 'Belanja Bahan', 'Top Up Kas Kecil', 'Gaji / Upah', 'Ongkos Jahit / Mitra', 'Ekspedisi / Pengiriman', 'Listrik, Air & Internet', 'ATK & Perlengkapan', 'Lainnya'];
+    const KEU_OPS_CATS = ['Biaya Operasional', 'Belanja Bahan', 'Listrik, Air & Internet', 'Transport & Ekspedisi', 'ATK & Perlengkapan', 'Konsumsi & Rapat', 'Perawatan Mesin', 'Lainnya'];
+
+    function keuEsc(v) {
+      return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+    function keuTodayIso() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+    function keuThisMonthIso() {
+      return keuTodayIso().slice(0, 7);
+    }
+    function getKeuAccounts() {
+      if (!Array.isArray(data.financeAccounts) || data.financeAccounts.length === 0) {
+        return KEU_DEFAULT_ACCOUNTS.slice();
+      }
+      return data.financeAccounts;
+    }
+    function ensureKeuAccountsInitialized() {
+      if (!Array.isArray(data.financeAccounts) || data.financeAccounts.length === 0) {
+        data.financeAccounts = KEU_DEFAULT_ACCOUNTS.map(a => ({ ...a }));
+      }
+    }
+    function getKeuAccountsByKas(kas) {
+      return getKeuAccounts().filter(a => a.kas === kas);
+    }
+    function isKasKecilAccountName(name) {
+      const n = String(name || '').toLowerCase();
+      if (!n) return false;
+      const found = getKeuAccounts().find(a => String(a.name).toLowerCase() === n);
+      if (found) return found.kas === 'Kas Kecil';
+      return n.includes('kas kecil');
+    }
+    function getKeuAllAccountNames() {
+      const s = new Set(getKeuAccounts().map(a => a.name));
+      (data.financeLogs || []).forEach(l => {
+        if (l.fromAccount) s.add(l.fromAccount);
+        if (l.toAccount) s.add(l.toAccount);
+      });
+      return Array.from(s).sort();
+    }
+    function normalizeKeuLog(l, idx) {
+      const kas = l.kas === 'Kas Kecil' ? 'Kas Kecil' : 'Kas Besar';
+      const type = l.type === 'Keluar' ? 'Keluar' : 'Masuk';
+      const id = l.id || `FIN-LEG-${idx}-${String(l.date || '').replace(/\D/g, '')}`;
+      const fromAccount = l.fromAccount || (type === 'Keluar' ? (kas === 'Kas Kecil' ? 'Kas Kecil - Tunai' : 'Kas Besar - BCA') : 'Klien / Eksternal');
+      const toAccount = l.toAccount || (type === 'Masuk' ? (kas === 'Kas Kecil' ? 'Kas Kecil - Tunai' : 'Kas Besar - BCA') : (l.category || 'Vendor / Pengeluaran'));
+      const journalNo = l.journalNo || `JU-${kas === 'Kas Kecil' ? 'KK' : 'KB'}-${String(l.date || keuTodayIso()).replace(/\D/g, '')}-${String(idx + 1).padStart(3, '0')}`;
+      const amount = Number(l.amount) || 0;
+      const journalLines = Array.isArray(l.journalLines) && l.journalLines.length > 0
+        ? l.journalLines
+        : buildKeuJournalLines({ kas, type, category: l.category, desc: l.desc, fromAccount, toAccount, amount });
+      return { ...l, id, kas, type, fromAccount, toAccount, journalNo, amount, journalLines };
+    }
+    function generateKeuJournalNo(kas, dateIso) {
+      const prefix = kas === 'Kas Kecil' ? 'JU-KK' : 'JU-KB';
+      const d = String(dateIso || keuTodayIso()).replace(/\D/g, '').slice(0, 8) || '00000000';
+      const seq = (data.financeLogs || []).filter(x => String(x.journalNo || '').startsWith(`${prefix}-${d}`)).length + 1;
+      return `${prefix}-${d}-${String(seq).padStart(3, '0')}`;
+    }
+    function buildKeuJournalLines({ kas, type, category, desc, fromAccount, toAccount, amount }) {
+      const amt = Math.round(Number(amount) || 0);
+      const cat = category || (type === 'Masuk' ? 'Penerimaan' : 'Pengeluaran');
+      if (type === 'Masuk') {
+        const debitAcc = toAccount || kas;
+        const creditAcc = cat === 'Top Up Kas Kecil'
+          ? `Transfer dari ${fromAccount || 'Kas Besar'}`
+          : (cat === 'DP Awal' || cat === 'Pelunasan JO')
+            ? `Pendapatan / Uang Muka (${fromAccount || 'Klien'})`
+            : `${cat} (${fromAccount || 'Sumber Dana'})`;
+        return [
+          { account: debitAcc, debit: amt, credit: 0, note: desc || '' },
+          { account: creditAcc, debit: 0, credit: amt, note: desc || '' }
+        ];
+      } else {
+        const isOps = String(cat).toLowerCase().includes('operasional') || String(cat).toLowerCase().includes('belanja') || String(cat).toLowerCase().includes('listrik') || String(cat).toLowerCase().includes('atk') || String(cat).toLowerCase().includes('transport') || String(cat).toLowerCase().includes('konsumsi') || String(cat).toLowerCase().includes('perawatan');
+        const debitAcc = isOps ? `Beban Operasional — ${cat}` : (cat === 'Top Up Kas Kecil' ? `Kas Kecil (${toAccount || 'Kas Kecil'})` : `Beban / ${cat}`);
+        const creditAcc = fromAccount || kas;
+        return [
+          { account: debitAcc, debit: amt, credit: 0, note: desc || (toAccount ? `Ke: ${toAccount}` : '') },
+          { account: creditAcc, debit: 0, credit: amt, note: desc || '' }
+        ];
+      }
+    }
+    function getNormalizedKeuLogs() {
+      return (data.financeLogs || []).map((l, i) => normalizeKeuLog(l, i));
+    }
+    function getKeuBalanceBefore(kas, beforeDateIso) {
+      let bal = kas === 'Kas Kecil' ? (Number(data.kasKecilStart) || 0) : (Number(data.kasBesarStart) || 0);
+      const startD = data.financeStartDate || '';
+      getNormalizedKeuLogs().forEach(l => {
+        if (l.kas !== kas) return;
+        if (startD && l.date && l.date < startD) return;
+        if (beforeDateIso && l.date && l.date < beforeDateIso) {
+          bal += l.type === 'Masuk' ? l.amount : -l.amount;
+        }
+      });
+      return bal;
+    }
+    function getKeuTotalsInRange(kas, startIso, endIso) {
+      const opening = getKeuBalanceBefore(kas, startIso);
+      const startD = data.financeStartDate || '';
+      let debit = 0, credit = 0;
+      getNormalizedKeuLogs().forEach(l => {
+        if (l.kas !== kas) return;
+        if (startD && l.date && l.date < startD) return;
+        if (startIso && l.date < startIso) return;
+        if (endIso && l.date > endIso) return;
+        if (l.type === 'Masuk') debit += l.amount;
+        else credit += l.amount;
+      });
+      return { opening, debit, credit, closing: opening + debit - credit };
+    }
+    function getKeuCurrentBalance(kas) {
+      return getKeuTotalsInRange(kas, '', '9999-12-31').closing;
+    }
+
+    // ---- MODAL KELOLA REKENING ----
+    function openKeuAccountsModal() {
+      if (!isAdminRole()) return showNoAccessPopup();
+      ensureKeuAccountsInitialized();
+      const rows = (data.financeAccounts || []).map(a => `
+        <tr class="border-b border-slate-100">
+          <td class="py-2 px-2 font-semibold text-slate-800">${keuEsc(a.name)}</td>
+          <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${a.kas === 'Kas Kecil' ? 'bg-teal-100 text-teal-800' : 'bg-blue-100 text-blue-800'}">${keuEsc(a.kas)}</span></td>
+          <td class="py-2 px-2 text-right">
+            <button type="button" onclick="deleteKeuAccount('${keuEsc(a.id)}')" class="text-rose-600 hover:text-rose-800 text-xs font-bold">Hapus</button>
+          </td>
+        </tr>`).join('');
+      openModal('Kelola Daftar Rekening Kas', `
+        <div class="space-y-4">
+          <form id="formKeuAddAcc" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input name="name" required placeholder="Nama rekening (mis. Kas Besar - BRI)" class="sm:col-span-2 px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+            <select name="kas" class="px-3 py-2 text-xs border border-slate-300 rounded-lg bg-slate-50 font-medium">
+              <option value="Kas Besar">Kas Besar</option>
+              <option value="Kas Kecil">Kas Kecil</option>
+            </select>
+            <button type="submit" class="sm:col-span-3 px-4 py-2 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg">+ Tambah Rekening</button>
+          </form>
+          <div class="max-h-60 overflow-y-auto border border-slate-200 rounded-lg">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr><th class="py-2 px-2">Nama Rekening</th><th class="py-2 px-2">Jenis Kas</th><th class="py-2 px-2 text-right">Aksi</th></tr>
+              </thead>
+              <tbody>${rows || '<tr><td colspan="3" class="py-4 text-center text-slate-400">Belum ada rekening</td></tr>'}</tbody>
+            </table>
+          </div>
+        </div>
+      `);
+      document.getElementById('formKeuAddAcc')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const name = String(fd.get('name') || '').trim();
+        const kas = String(fd.get('kas') || 'Kas Besar');
+        if (!name) return;
+        data.financeAccounts.push({ id: 'ACC-' + Date.now(), name, kas });
+        saveData();
+        openKeuAccountsModal();
+        showToast(`Rekening "${name}" ditambahkan`);
+      });
+    }
+    function deleteKeuAccount(id) {
+      if (!isAdminRole()) return showNoAccessPopup();
+      data.financeAccounts = (data.financeAccounts || []).filter(a => a.id !== id);
+      saveData();
+      openKeuAccountsModal();
+      showToast('Rekening dihapus');
+    }
+
+    // ---- MODAL SALDO AWAL ----
+    function openKeuOpeningModal() {
+      if (!isAdminRole()) return showNoAccessPopup();
+      openModal('Atur Saldo Awal Kas Besar & Kas Kecil', `
+        <form id="formKeuOpening" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Mulai Saldo Awal (opsional)</label>
+            <input name="startDate" type="date" value="${keuEsc(data.financeStartDate || '')}" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+            <p class="text-[10px] text-slate-500 mt-0.5">Kosongkan untuk menghitung semua transaksi dari awal.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Saldo Awal Kas Besar (Rp)</label>
+            <input name="kbStart" type="number" min="0" step="1" required value="${Number(data.kasBesarStart) || 0}" class="w-full px-3 py-2 text-sm font-bold border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Saldo Awal Kas Kecil (Rp)</label>
+            <input name="kkStart" type="number" min="0" step="1" required value="${Number(data.kasKecilStart) || 0}" class="w-full px-3 py-2 text-sm font-bold border border-slate-300 rounded-lg" />
+          </div>
+          <button type="submit" class="w-full py-2.5 text-xs font-bold text-white bg-indigo-700 hover:bg-indigo-600 rounded-lg">Simpan Saldo Awal</button>
+        </form>
+      `);
+      document.getElementById('formKeuOpening')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        data.financeStartDate = String(fd.get('startDate') || '').trim();
+        data.kasBesarStart = Math.max(0, Number(fd.get('kbStart')) || 0);
+        data.kasKecilStart = Math.max(0, Number(fd.get('kkStart')) || 0);
+        saveData();
+        closeModal();
+        renderCurrentTab();
+        showToast('Saldo awal diperbarui');
+      });
+    }
+
+    // ---- MODAL LIHAT JURNAL ----
+    function openKeuJournalModal(logId) {
+      if (!isAdminRole()) return showNoAccessPopup();
+      const l = getNormalizedKeuLogs().find(x => x.id === logId);
+      if (!l) return showToast('Transaksi tidak ditemukan');
+      let tDeb = 0, tKred = 0;
+      const rows = (l.journalLines || []).map(ln => {
+        tDeb += Number(ln.debit) || 0;
+        tKred += Number(ln.credit) || 0;
+        return `<tr class="border-b border-slate-100">
+          <td class="py-2 px-3 font-semibold text-slate-800">${keuEsc(ln.account)}</td>
+          <td class="py-2 px-3 text-slate-500">${keuEsc(ln.note || l.desc || '-')}</td>
+          <td class="py-2 px-3 text-right font-semibold text-emerald-700">${ln.debit ? formatRp(ln.debit) : '-'}</td>
+          <td class="py-2 px-3 text-right font-semibold text-rose-700">${ln.credit ? formatRp(ln.credit) : '-'}</td>
+        </tr>`;
+      }).join('');
+      openModal(`Detail Jurnal — ${l.journalNo}`, `
+        <div class="space-y-3">
+          <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-lg border border-slate-200">
+            <div><span class="text-slate-500">Tanggal:</span> <strong>${formatDateID(l.date)}</strong></div>
+            <div><span class="text-slate-500">Jenis Kas:</span> <strong>${keuEsc(l.kas)} (${keuEsc(l.type)})</strong></div>
+            <div><span class="text-slate-500">Dari Rekening:</span> <strong>${keuEsc(l.fromAccount)}</strong></div>
+            <div><span class="text-slate-500">Ke Rekening:</span> <strong>${keuEsc(l.toAccount)}</strong></div>
+            <div class="col-span-2"><span class="text-slate-500">Keterangan:</span> <strong>${keuEsc(l.desc || '-')}</strong></div>
+          </div>
+          <div class="border border-slate-200 rounded-lg overflow-hidden">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-900 text-white">
+                <tr><th class="py-2 px-3">Akun</th><th class="py-2 px-3">Rincian</th><th class="py-2 px-3 text-right">Debit</th><th class="py-2 px-3 text-right">Kredit</th></tr>
+              </thead>
+              <tbody>${rows}</tbody>
+              <tfoot class="bg-slate-50 font-bold border-t border-slate-300">
+                <tr><td colspan="2" class="py-2 px-3 text-right">Total</td><td class="py-2 px-3 text-right text-emerald-700">${formatRp(tDeb)}</td><td class="py-2 px-3 text-right text-rose-700">${formatRp(tKred)}</td></tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      `);
+    }
+
+    // ---- MODAL INPUT / EDIT TRANSAKSI KAS BESAR & KAS KECIL ----
+    function openKeuTxModal(kas, existingId = '') {
+      if (!isAdminRole()) return showNoAccessPopup();
+      const rawExisting = existingId ? (data.financeLogs || []).find(x => x.id === existingId) : null;
+      const existing = rawExisting ? normalizeKeuLog(rawExisting, 0) : null;
+      const activeKas = existing ? existing.kas : kas;
+      const accNames = getKeuAllAccountNames();
+      const dlOpts = accNames.map(n => `<option value="${keuEsc(n)}"></option>`).join('');
+      const typeVal = existing ? existing.type : 'Masuk';
+      const defaultFrom = existing ? existing.fromAccount : (typeVal === 'Keluar' ? (getKeuAccountsByKas(activeKas)[0]?.name || `${activeKas} - Tunai`) : '');
+      const defaultTo = existing ? existing.toAccount : (typeVal === 'Masuk' ? (getKeuAccountsByKas(activeKas)[0]?.name || `${activeKas} - Tunai`) : '');
+
+      openModal(`${existing ? 'Edit' : 'Input'} Transaksi ${activeKas}`, `
+        <form id="formKeuTx" class="space-y-3">
+          <datalist id="keuAccDatalist">${dlOpts}</datalist>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal</label>
+              <input name="date" type="date" required value="${keuEsc(existing ? existing.date : keuTodayIso())}" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Jenis Transaksi</label>
+              <select id="keuTxTypeSel" name="type" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-slate-50 font-semibold">
+                <option value="Masuk" ${typeVal === 'Masuk' ? 'selected' : ''}>Pemasukan (Debit)</option>
+                <option value="Keluar" ${typeVal === 'Keluar' ? 'selected' : ''}>Pengeluaran (Kredit)</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Nominal (Rp)</label>
+            <input name="amount" type="number" min="1" step="1" required value="${existing ? existing.amount : ''}" placeholder="0" class="w-full px-3 py-2 text-sm font-bold border border-slate-300 rounded-lg" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Keluar Dari Rekening (Sumber)</label>
+              <input name="fromAccount" list="keuAccDatalist" required value="${keuEsc(defaultFrom)}" placeholder="Mis. Kas Besar - BCA / Klien..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Masuk Ke Rekening (Tujuan)</label>
+              <input name="toAccount" list="keuAccDatalist" required value="${keuEsc(defaultTo)}" placeholder="Mis. Kas Kecil - Tunai / Vendor..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Keterangan / Rincian</label>
+            <textarea name="desc" rows="2" required placeholder="Tulis rincian transaksi..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg">${keuEsc(existing ? existing.desc : '')}</textarea>
+          </div>
+          ${activeKas === 'Kas Besar' ? `<p class="text-[11px] text-blue-800 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2">Tip: Jika Jenis = <strong>Pengeluaran</strong> dan tujuan rekening adalah <strong>Kas Kecil</strong>, sistem otomatis menambahkan pemasukan berpasangan di <strong>Kas Kecil</strong>.</p>` : `<p class="text-[11px] text-teal-800 bg-teal-50 border border-teal-200 rounded-lg px-3 py-2">Tip: Setiap transaksi Kas Kecil otomatis membentuk baris jurnal Debit/Kredit pada tabel <strong>Arus Kas Kecil &amp; Jurnal Otomatis</strong>.</p>`}
+          <button type="submit" class="w-full py-2.5 text-xs font-bold text-white ${activeKas === 'Kas Kecil' ? 'bg-teal-700 hover:bg-teal-600' : 'bg-blue-900 hover:bg-blue-800'} rounded-lg">Simpan Transaksi ${activeKas}</button>
+        </form>
+      `);
+
+      document.getElementById('formKeuTx')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const date = String(fd.get('date') || keuTodayIso());
+        const type = String(fd.get('type') || 'Masuk');
+        const amount = Math.round(Number(fd.get('amount')) || 0);
+        const fromAccount = String(fd.get('fromAccount') || '').trim();
+        const toAccount = String(fd.get('toAccount') || '').trim();
+        const desc = String(fd.get('desc') || '').trim();
+        const category = existing ? (existing.category || '') : (
+          (activeKas === 'Kas Besar' && type === 'Keluar' && isKasKecilAccountName(toAccount)) ? 'Top Up Kas Kecil' : ''
+        );
+        if (amount <= 0) return showToast('Nominal harus lebih dari 0');
+
+        const journalNo = existing ? existing.journalNo : generateKeuJournalNo(activeKas, date);
+        const journalLines = buildKeuJournalLines({ kas: activeKas, type, category, desc, fromAccount, toAccount, amount });
+        const rec = {
+          id: existing ? existing.id : ('FIN-' + Date.now() + '-' + Math.floor(Math.random() * 999)),
+          date,
+          journalNo,
+          kas: activeKas,
+          type,
+          category,
+          desc,
+          amount,
+          fromAccount,
+          toAccount,
+          journalLines,
+          sourceType: existing ? (existing.sourceType || 'manual') : 'manual',
+          createdAt: existing ? existing.createdAt : new Date().toISOString(),
+          createdBy: currentRole
+        };
+
+        if (existing) {
+          const idx = (data.financeLogs || []).findIndex(x => x.id === existing.id);
+          if (idx !== -1) data.financeLogs[idx] = rec;
+        } else {
+          data.financeLogs.unshift(rec);
+          // Paired transfer Kas Besar -> Kas Kecil
+          if (activeKas === 'Kas Besar' && type === 'Keluar' && (category === 'Top Up Kas Kecil' || isKasKecilAccountName(toAccount))) {
+            const pairJNo = generateKeuJournalNo('Kas Kecil', date);
+            const pairLines = buildKeuJournalLines({ kas: 'Kas Kecil', type: 'Masuk', category: 'Top Up Kas Kecil', desc: `Top Up dari ${fromAccount}: ${desc}`, fromAccount, toAccount, amount });
+            data.financeLogs.unshift({
+              id: 'FIN-' + (Date.now() + 1) + '-' + Math.floor(Math.random() * 999),
+              date,
+              journalNo: pairJNo,
+              kas: 'Kas Kecil',
+              type: 'Masuk',
+              category: 'Top Up Kas Kecil',
+              desc: `Top Up dari ${fromAccount}: ${desc}`,
+              amount,
+              fromAccount,
+              toAccount,
+              journalLines: pairLines,
+              sourceRef: rec.id,
+              sourceType: 'transfer_pair',
+              createdAt: new Date().toISOString(),
+              createdBy: currentRole
+            });
+          }
+          // If Kas Kecil records a Biaya Operasional directly, mirror to opsExpenses
+          if (activeKas === 'Kas Kecil' && type === 'Keluar' && KEU_OPS_CATS.includes(category)) {
+            if (!Array.isArray(data.opsExpenses)) data.opsExpenses = [];
+            data.opsExpenses.unshift({
+              id: 'OPS-' + Date.now() + '-' + Math.floor(Math.random() * 999),
+              date,
+              shopReqId: '',
+              title: desc,
+              requester: currentRole,
+              category,
+              kasSource: 'Kas Kecil',
+              fromAccount,
+              toAccount,
+              amount,
+              note: desc,
+              financeLogId: rec.id,
+              journalNo,
+              confirmedBy: currentRole,
+              confirmedAt: new Date().toISOString()
+            });
+          }
+        }
+        saveData();
+        closeModal();
+        renderCurrentTab();
+        showToast(existing ? 'Transaksi diperbarui' : `Transaksi ${activeKas} tersimpan`);
+      });
+    }
+
+    function deleteKeuTx(logId) {
+      if (!isAdminRole()) return showNoAccessPopup();
+      if (!confirm('Hapus transaksi ini? (Tautan biaya operasional/transfer pasangan juga akan dihapus.)')) return;
+      const target = (data.financeLogs || []).find(x => x.id === logId);
+      data.financeLogs = (data.financeLogs || []).filter(x => x.id !== logId && x.sourceRef !== logId);
+      if (target) {
+        data.opsExpenses = (data.opsExpenses || []).filter(e => e.financeLogId !== logId);
+      }
+      saveData();
+      renderCurrentTab();
+      showToast('Transaksi dihapus');
+    }
+
+    // ---- RENDER 1: KAS BESAR ----
+    function renderKeuKasBesar() {
+      if (!isAdminRole()) return;
+      const mInput = document.getElementById('keuKbMonth');
+      if (mInput && !mInput.value) mInput.value = keuThisMonthIso();
+      const month = mInput ? mInput.value : '';
+      const typeF = document.getElementById('keuKbTypeFilter')?.value || 'all';
+      const q = (document.getElementById('keuKbSearch')?.value || '').trim().toLowerCase();
+
+      const allKb = getNormalizedKeuLogs().filter(l => l.kas === 'Kas Besar');
+      const filtered = allKb.filter(l => {
+        if (month && !String(l.date || '').startsWith(month)) return false;
+        if (typeF !== 'all' && l.type !== typeF) return false;
+        if (q) {
+          const hay = `${l.desc} ${l.category} ${l.fromAccount} ${l.toAccount} ${l.journalNo}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
+
+      let sumIn = 0, sumOut = 0;
+      filtered.forEach(l => { if (l.type === 'Masuk') sumIn += l.amount; else sumOut += l.amount; });
+      const curBal = getKeuCurrentBalance('Kas Besar');
+
+      const statsEl = document.getElementById('keuKbStats');
+      if (statsEl) {
+        statsEl.innerHTML = `
+          <div class="bg-blue-900 text-white rounded-xl p-4 shadow-sm">
+            <p class="text-[11px] text-blue-200 font-medium">Saldo Kas Besar (Berjalan)</p>
+            <p class="text-xl font-extrabold mt-1">${formatRp(curBal)}</p>
+            <p class="text-[10px] text-blue-200 mt-1">Saldo awal: ${formatRp(data.kasBesarStart || 0)}</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-[11px] text-slate-500 font-medium">Pemasukan (${month || 'Semua'})</p>
+            <p class="text-xl font-extrabold text-emerald-700 mt-1">${formatRp(sumIn)}</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-[11px] text-slate-500 font-medium">Pengeluaran (${month || 'Semua'})</p>
+            <p class="text-xl font-extrabold text-rose-700 mt-1">${formatRp(sumOut)}</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-[11px] text-slate-500 font-medium">Jumlah Transaksi</p>
+            <p class="text-xl font-extrabold text-slate-900 mt-1">${filtered.length}</p>
+          </div>`;
+      }
+
+      const tbody = document.getElementById('keuKbTableBody');
+      const tfoot = document.getElementById('keuKbTableFoot');
+      if (tbody) {
+        tbody.innerHTML = filtered.length ? filtered.map((l, i) => `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 px-3 text-slate-500">${i + 1}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap font-medium text-slate-800">${formatDateID(l.date)}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap font-mono text-[10px] text-indigo-700 font-bold">${keuEsc(l.journalNo)}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${l.type === 'Masuk' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${l.type}</span></td>
+            <td class="py-2.5 px-3 min-w-[180px] text-slate-800">${keuEsc(l.desc || '-')}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-rose-800 font-medium">${keuEsc(l.fromAccount)}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-emerald-800 font-medium">${keuEsc(l.toAccount)}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-emerald-700 whitespace-nowrap">${l.type === 'Masuk' ? formatRp(l.amount) : '-'}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-rose-700 whitespace-nowrap">${l.type === 'Keluar' ? formatRp(l.amount) : '-'}</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+              <button type="button" onclick="openKeuJournalModal('${keuEsc(l.id)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">Jurnal</button>
+              <button type="button" onclick="openKeuTxModal('Kas Besar','${keuEsc(l.id)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-slate-100 text-slate-700 hover:bg-slate-200">Edit</button>
+              <button type="button" onclick="deleteKeuTx('${keuEsc(l.id)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-rose-50 text-rose-700 hover:bg-rose-100">Hapus</button>
+            </td>
+          </tr>`).join('') : `<tr><td colspan="10" class="py-8 text-center text-slate-400">Belum ada transaksi Kas Besar pada filter ini.</td></tr>`;
+      }
+      if (tfoot) {
+        tfoot.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-2.5 px-3 text-right text-slate-700">Total Periode</td>
+            <td class="py-2.5 px-3 text-right text-emerald-700 whitespace-nowrap">${formatRp(sumIn)}</td>
+            <td class="py-2.5 px-3 text-right text-rose-700 whitespace-nowrap">${formatRp(sumOut)}</td>
+            <td class="py-2.5 px-3 text-right text-blue-900 whitespace-nowrap">Selisih: ${formatRp(sumIn - sumOut)}</td>
+          </tr>`;
+      }
+    }
+
+    // ---- RENDER 2: KAS KECIL + JURNAL OTOMATIS BIAYA OPS ----
+    function renderKeuKasKecil() {
+      if (!isAdminRole()) return;
+      const mInput = document.getElementById('keuKkMonth');
+      if (mInput && !mInput.value) mInput.value = keuThisMonthIso();
+      const month = mInput ? mInput.value : '';
+      const typeF = document.getElementById('keuKkTypeFilter')?.value || 'all';
+      const q = (document.getElementById('keuKkSearch')?.value || '').trim().toLowerCase();
+
+      const opsByFinId = new Map();
+      (data.opsExpenses || []).forEach(e => {
+        if (e.financeLogId) opsByFinId.set(e.financeLogId, e);
+      });
+      const isOpsEntry = (l) => {
+        if (l.type !== 'Keluar') return false;
+        return l.sourceType === 'biaya_ops'
+          || opsByFinId.has(l.id)
+          || KEU_OPS_CATS.includes(l.category)
+          || String(l.category || '').toLowerCase().includes('operasional');
+      };
+      const isFromPcReq = (l) => {
+        const ops = opsByFinId.get(l.id);
+        return Boolean((ops && ops.shopReqId) || (l.sourceType === 'biaya_ops' && l.sourceRef));
+      };
+
+      const allKk = getNormalizedKeuLogs().filter(l => l.kas === 'Kas Kecil');
+      const filtered = allKk.filter(l => {
+        if (month && !String(l.date || '').startsWith(month)) return false;
+        if (typeF === 'Masuk' && l.type !== 'Masuk') return false;
+        if (typeF === 'Keluar' && l.type !== 'Keluar') return false;
+        if (typeF === 'ops_pc' && !isOpsEntry(l)) return false;
+        if (q) {
+          const jText = (l.journalLines || []).map(ln => ln.account).join(' ');
+          const hay = `${l.desc} ${l.category} ${l.fromAccount} ${l.toAccount} ${l.journalNo} ${jText}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
+
+      let sumIn = 0, sumOut = 0, sumOps = 0, opsCount = 0, pcCount = 0;
+      filtered.forEach(l => {
+        if (l.type === 'Masuk') sumIn += l.amount;
+        else {
+          sumOut += l.amount;
+          if (isOpsEntry(l)) { sumOps += l.amount; opsCount++; }
+          if (isFromPcReq(l)) pcCount++;
+        }
+      });
+      const curBal = getKeuCurrentBalance('Kas Kecil');
+
+      const statsEl = document.getElementById('keuKkStats');
+      if (statsEl) {
+        statsEl.innerHTML = `
+          <div class="bg-teal-700 text-white rounded-xl p-4 shadow-sm">
+            <p class="text-[11px] text-teal-100 font-medium">Saldo Kas Kecil (Berjalan)</p>
+            <p class="text-xl font-extrabold mt-1">${formatRp(curBal)}</p>
+            <p class="text-[10px] text-teal-100 mt-1">Saldo awal: ${formatRp(data.kasKecilStart || 0)}</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-[11px] text-slate-500 font-medium">Pemasukan (${month || 'Semua'})</p>
+            <p class="text-xl font-extrabold text-emerald-700 mt-1">${formatRp(sumIn)}</p>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm">
+            <p class="text-[11px] text-slate-500 font-medium">Pengeluaran (${month || 'Semua'})</p>
+            <p class="text-xl font-extrabold text-rose-700 mt-1">${formatRp(sumOut)}</p>
+          </div>
+          <div class="bg-white rounded-xl border border-teal-200 p-4 shadow-sm">
+            <p class="text-[11px] text-teal-700 font-medium">Biaya Ops &amp; Pengajuan PC</p>
+            <p class="text-xl font-extrabold text-teal-900 mt-1">${formatRp(sumOps)}</p>
+            <p class="text-[10px] text-slate-500 mt-1">${opsCount} jurnal ops (${pcCount} dari Pengajuan PC)</p>
+          </div>`;
+      }
+
+      const jBadge = document.getElementById('keuKkJournalBadge');
+      if (jBadge) jBadge.textContent = `${opsCount} Jurnal Ops (${pcCount} PC)`;
+
+      const tbody = document.getElementById('keuKkTableBody');
+      const tfoot = document.getElementById('keuKkTableFoot');
+      if (tbody) {
+        tbody.innerHTML = filtered.length ? filtered.map((l, i) => {
+          const opsFlag = isOpsEntry(l);
+          const pcFlag = isFromPcReq(l);
+          const jLinesHtml = (l.journalLines || []).map(ln =>
+            `<div class="text-[10px] leading-snug ${ln.credit > 0 ? 'text-rose-700 pl-2' : 'text-emerald-800'}">
+              ${ln.debit > 0 ? 'D:' : 'K:'} <strong>${keuEsc(ln.account)}</strong> (${formatRp(ln.debit || ln.credit)})
+            </div>`).join('');
+          return `
+          <tr class="${pcFlag ? 'bg-indigo-50/35' : opsFlag ? 'bg-teal-50/25' : ''} hover:bg-slate-50 align-top">
+            <td class="py-2.5 px-3 text-slate-500">${i + 1}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap font-medium text-slate-800">${formatDateID(l.date)}</td>
+            <td class="py-2.5 px-3 min-w-[230px]">
+              <div class="font-mono text-[10px] text-teal-800 font-bold mb-0.5">${keuEsc(l.journalNo)}</div>
+              ${jLinesHtml}
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap space-y-1">
+              <div><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${l.type === 'Masuk' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${l.type}</span></div>
+              ${pcFlag ? `<div><span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">Pengajuan PC</span></div>` : (opsFlag ? `<div><span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-teal-100 text-teal-800 border border-teal-200">Biaya Ops</span></div>` : '')}
+            </td>
+            <td class="py-2.5 px-3 min-w-[180px] text-slate-800">${keuEsc(l.desc || '-')}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-rose-800 font-medium">${keuEsc(l.fromAccount)}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-emerald-800 font-medium">${keuEsc(l.toAccount)}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-emerald-700 whitespace-nowrap">${l.type === 'Masuk' ? formatRp(l.amount) : '-'}</td>
+            <td class="py-2.5 px-3 text-right font-bold text-rose-700 whitespace-nowrap">${l.type === 'Keluar' ? formatRp(l.amount) : '-'}</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+              <button type="button" onclick="openKeuJournalModal('${keuEsc(l.id)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100">Detail</button>
+              <button type="button" onclick="openKeuTxModal('Kas Kecil','${keuEsc(l.id)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-slate-100 text-slate-700 hover:bg-slate-200">Edit</button>
+              <button type="button" onclick="deleteKeuTx('${keuEsc(l.id)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-rose-50 text-rose-700 hover:bg-rose-100">Hapus</button>
+            </td>
+          </tr>`;
+        }).join('') : `<tr><td colspan="10" class="py-8 text-center text-slate-400">Belum ada arus kas kecil atau jurnal biaya operasional pada filter ini.</td></tr>`;
+      }
+      if (tfoot) {
+        tfoot.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-2.5 px-3 text-right text-teal-950">Total Arus Kas Kecil (${month || 'Semua'})</td>
+            <td class="py-2.5 px-3 text-right text-emerald-700 whitespace-nowrap">${formatRp(sumIn)}</td>
+            <td class="py-2.5 px-3 text-right text-rose-700 whitespace-nowrap">${formatRp(sumOut)}</td>
+            <td class="py-2.5 px-3 text-right text-teal-900 whitespace-nowrap">Selisih: ${formatRp(sumIn - sumOut)}</td>
+          </tr>`;
+      }
+    }
+
+    // ---- RENDER 3: BIAYA OPERASIONAL (KONFIRMASI PENGAJUAN BELANJA + LAPORAN TERPISAH) ----
+    function openConfirmShopToOpsModal(shopId) {
+      if (!isAdminRole()) return showNoAccessPopup();
+      const s = (data.shoppingRequests || []).find(x => x.id === shopId);
+      if (!s) return showToast('Pengajuan belanja tidak ditemukan');
+      const rawItems = Array.isArray(s.items) && s.items.length
+        ? s.items.map(it => ({ name: it.name || '', qty: Number(it.qty) || 1, unit: it.unit || 'pcs', price: Number(it.price) || '' }))
+        : [{ name: s.itemName || '', qty: 1, unit: 'pcs', price: '' }];
+      const photos = Array.isArray(s.notaPhotos) ? s.notaPhotos.filter(p => p && p.dataUrl) : [];
+      const dlOpts = getKeuAllAccountNames().map(n => `<option value="${keuEsc(n)}"></option>`).join('');
+      const kbFirst = getKeuAccountsByKas('Kas Besar')[0]?.name || 'Kas Besar - BCA';
+
+      const makeRowHtml = (it, idx) => `
+        <tr class="ops-item-row border-b border-slate-100">
+          <td class="py-1.5 pr-1.5"><input type="text" class="ops-it-name w-full px-2 py-1.5 text-xs border border-slate-300 rounded-md" value="${keuEsc(it.name)}" placeholder="Nama barang..." required /></td>
+          <td class="py-1.5 px-1"><input type="number" min="0" step="any" class="ops-it-qty w-16 px-2 py-1.5 text-xs border border-slate-300 rounded-md text-right" value="${keuEsc(it.qty)}" required /></td>
+          <td class="py-1.5 px-1"><input type="text" class="ops-it-unit w-16 px-2 py-1.5 text-xs border border-slate-300 rounded-md" value="${keuEsc(it.unit)}" placeholder="pcs" /></td>
+          <td class="py-1.5 px-1"><input type="number" min="0" step="1" class="ops-it-price w-28 px-2 py-1.5 text-xs border border-slate-300 rounded-md text-right font-semibold" value="${keuEsc(it.price)}" placeholder="Harga satuan" /></td>
+          <td class="py-1.5 px-1 text-right text-xs font-bold text-slate-800 whitespace-nowrap ops-it-sub">Rp 0</td>
+          <td class="py-1.5 pl-1 text-center"><button type="button" class="ops-it-del w-6 h-6 rounded bg-rose-50 text-rose-600 hover:bg-rose-100 text-xs font-bold" title="Hapus baris">×</button></td>
+        </tr>`;
+
+      const notaPanelHtml = photos.length > 0 ? `
+        <div class="flex flex-col h-full bg-slate-50 rounded-xl border border-slate-200 p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+              <i data-lucide="image" class="w-3.5 h-3.5 text-blue-700"></i>
+              <span>Foto Nota (${photos.length})</span>
+            </span>
+            <div class="flex items-center gap-1">
+              <button type="button" id="confNotaZoomOut" class="px-2 py-1 text-xs font-bold rounded bg-white border border-slate-300 hover:bg-slate-100" title="Perkecil">−</button>
+              <button type="button" id="confNotaZoomReset" class="px-2 py-1 text-[10px] font-bold rounded bg-white border border-slate-300 hover:bg-slate-100 min-w-[44px]" title="Reset zoom 100%">100%</button>
+              <button type="button" id="confNotaZoomIn" class="px-2 py-1 text-xs font-bold rounded bg-white border border-slate-300 hover:bg-slate-100" title="Perbesar">+</button>
+              <button type="button" id="confNotaRotate" class="px-2 py-1 text-[10px] font-bold rounded bg-white border border-slate-300 hover:bg-slate-100" title="Putar 90°">↻</button>
+              <a id="confOpsNotaDl" href="${photos[0].dataUrl}" download="Nota_${keuEsc(s.id)}.png" class="px-2.5 py-1 text-[10px] font-bold rounded bg-blue-100 text-blue-900 hover:bg-blue-200 transition">Unduh</a>
+            </div>
+          </div>
+          <p class="text-[10px] text-slate-500">Klik foto atau gunakan tombol <strong>+/−</strong> &amp; scroll mouse untuk zoom (hingga 400%). Geser untuk membaca harga.</p>
+          <div id="confOpsNotaViewport" class="flex-1 bg-white border border-slate-200 rounded-lg overflow-auto p-2 min-h-[300px] max-h-[60vh] select-none">
+            <img id="confOpsNotaPreview" src="${photos[0].dataUrl}" alt="Foto Nota PC" title="Klik untuk zoom 100% / 200%" class="block mx-auto max-w-none rounded cursor-zoom-in transition-transform origin-top-left" style="width: 100%;" />
+          </div>
+          ${photos.length > 1 ? `
+            <div class="flex flex-wrap gap-1.5 pt-1">
+              ${photos.map((p, i) => `
+                <button type="button" data-nota-idx="${i}" class="conf-nota-thumb px-1.5 py-1 rounded-lg border ${i === 0 ? 'border-blue-600 bg-blue-50' : 'border-slate-200 bg-white'} inline-flex items-center gap-1 text-[10px] font-bold text-slate-700">
+                  <img src="${p.dataUrl}" alt="Nota ${i + 1}" class="w-6 h-6 object-cover rounded" />
+                  <span>#${i + 1}</span>
+                </button>`).join('')}
+            </div>` : ''}
+        </div>` : `
+        <div class="flex flex-col items-center justify-center h-full min-h-[240px] bg-slate-50 rounded-xl border border-dashed border-slate-300 p-6 text-center space-y-2">
+          <i data-lucide="image-off" class="w-8 h-8 text-slate-400"></i>
+          <p class="text-xs font-semibold text-slate-600">Belum ada foto nota dari PC</p>
+          <p class="text-[11px] text-slate-400">Anda tetap bisa mengisi rincian barang &amp; nominal secara manual di sebelah kiri.</p>
+        </div>`;
+
+      openModal('Konfirmasi & Rincian Pembelian → Biaya Operasional', `
+        <form id="formConfirmShopOps" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <datalist id="keuOpsAccDatalist">${dlOpts}</datalist>
+          <!-- KOLOM KIRI: RINCIAN BARANG & PEMBAYARAN -->
+          <div class="lg:col-span-7 space-y-3.5">
+            <div class="p-3 rounded-lg bg-indigo-50 border border-indigo-200 text-xs flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-indigo-950">Pengaju: ${keuEsc(s.requester || '-')}</span>
+              <span class="text-indigo-800">Tanggal Ajuan: <strong>${formatDateID(s.date)}</strong></span>
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label class="text-xs font-bold text-slate-900">Rincian Barang yang Dibeli</label>
+                <button type="button" id="btnAddConfOpsItem" class="px-2.5 py-1 text-[10px] font-bold rounded-md bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 transition">+ Tambah Barang</button>
+              </div>
+              <div class="overflow-x-auto border border-slate-200 rounded-lg bg-white">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-600 uppercase">
+                    <tr>
+                      <th class="py-2 px-2">Nama Barang</th>
+                      <th class="py-2 px-1 text-right">Qty</th>
+                      <th class="py-2 px-1">Satuan</th>
+                      <th class="py-2 px-1 text-right">Harga Satuan (Rp)</th>
+                      <th class="py-2 px-1 text-right">Subtotal</th>
+                      <th class="py-2 px-1"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="confOpsItemsBody">${rawItems.map((it, idx) => makeRowHtml(it, idx)).join('')}</tbody>
+                </table>
+              </div>
+              <div class="flex items-center justify-between bg-slate-900 text-white px-3.5 py-2.5 rounded-lg">
+                <span class="text-xs font-semibold text-amber-300">Total Realisasi (Otomatis)</span>
+                <span id="confOpsItemsTotal" class="text-sm font-extrabold">Rp 0</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal Bayar / Realisasi</label>
+                <input name="date" type="date" required value="${keuEsc(s.boughtDate || keuTodayIso())}" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Sumber Kas (Laporan Terpisah)</label>
+                <select id="confOpsKasSel" name="kasSource" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-slate-50 font-bold">
+                  <option value="Kas Besar">Kas Besar</option>
+                  <option value="Kas Kecil">Kas Kecil (Otomatis Jurnal)</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Keluar Dari Rekening</label>
+                <input id="confOpsFromAcc" name="fromAccount" list="keuOpsAccDatalist" required value="${keuEsc(kbFirst)}" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Penerima / Toko / Vendor</label>
+                <input name="toAccount" value="${keuEsc(s.requester || 'Toko / Supplier')}" placeholder="Nama toko / supplier..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Total Final (Rp) — otomatis terisi, bisa disesuaikan</label>
+              <input id="confOpsFinalAmount" name="amount" type="number" min="1" step="1" required placeholder="0" class="w-full px-3 py-2 text-sm font-bold border border-indigo-300 bg-indigo-50/40 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan</label>
+              <textarea name="note" rows="2" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg">${keuEsc(s.boughtNote || s.note || '')}</textarea>
+            </div>
+            <button type="submit" class="w-full py-2.5 text-xs font-bold text-white bg-indigo-700 hover:bg-indigo-600 rounded-lg shadow-sm">✓ Simpan Rincian &amp; Masukkan ke Biaya Operasional</button>
+          </div>
+
+          <!-- KOLOM KANAN: GAMBAR NOTA -->
+          <div class="lg:col-span-5">
+            ${notaPanelHtml}
+          </div>
+        </form>
+      `, { size: 'xl' });
+
+      const bodyEl = document.getElementById('confOpsItemsBody');
+      const totalLbl = document.getElementById('confOpsItemsTotal');
+      const finalAmtInput = document.getElementById('confOpsFinalAmount');
+      const recalc = () => {
+        let sum = 0;
+        bodyEl?.querySelectorAll('.ops-item-row').forEach(tr => {
+          const qty = Number(tr.querySelector('.ops-it-qty')?.value) || 0;
+          const price = Number(tr.querySelector('.ops-it-price')?.value) || 0;
+          const sub = Math.round(qty * price);
+          sum += sub;
+          const subEl = tr.querySelector('.ops-it-sub');
+          if (subEl) subEl.textContent = formatRp(sub);
+        });
+        if (totalLbl) totalLbl.textContent = formatRp(sum);
+        if (finalAmtInput && sum > 0) finalAmtInput.value = String(sum);
+      };
+      const bindRow = (tr) => {
+        tr.querySelectorAll('input').forEach(inp => inp.addEventListener('input', recalc));
+        tr.querySelector('.ops-it-del')?.addEventListener('click', () => {
+          if (bodyEl.querySelectorAll('.ops-item-row').length > 1) {
+            tr.remove();
+            recalc();
+          }
+        });
+      };
+      bodyEl?.querySelectorAll('.ops-item-row').forEach(bindRow);
+      recalc();
+
+      document.getElementById('btnAddConfOpsItem')?.addEventListener('click', () => {
+        const tmp = document.createElement('tbody');
+        tmp.innerHTML = makeRowHtml({ name: '', qty: 1, unit: 'pcs', price: '' }, 0);
+        const newTr = tmp.firstElementChild;
+        bodyEl.appendChild(newTr);
+        bindRow(newTr);
+        recalc();
+      });
+
+      let notaZoom = 1, notaRot = 0;
+      const applyNotaTransform = () => {
+        const img = document.getElementById('confOpsNotaPreview');
+        const lbl = document.getElementById('confNotaZoomReset');
+        if (!img) return;
+        const pct = Math.round(notaZoom * 100);
+        img.style.width = `${pct}%`;
+        img.style.transform = notaRot ? `rotate(${notaRot}deg)` : '';
+        img.classList.toggle('cursor-zoom-in', notaZoom <= 1.05);
+        img.classList.toggle('cursor-zoom-out', notaZoom > 1.05);
+        if (lbl) lbl.textContent = `${pct}%`;
+      };
+      document.getElementById('confNotaZoomIn')?.addEventListener('click', () => {
+        notaZoom = Math.min(4, +(notaZoom + 0.5).toFixed(2));
+        applyNotaTransform();
+      });
+      document.getElementById('confNotaZoomOut')?.addEventListener('click', () => {
+        notaZoom = Math.max(0.5, +(notaZoom - 0.5).toFixed(2));
+        applyNotaTransform();
+      });
+      document.getElementById('confNotaZoomReset')?.addEventListener('click', () => {
+        notaZoom = 1; notaRot = 0;
+        applyNotaTransform();
+      });
+      document.getElementById('confNotaRotate')?.addEventListener('click', () => {
+        notaRot = (notaRot + 90) % 360;
+        applyNotaTransform();
+      });
+      document.getElementById('confOpsNotaPreview')?.addEventListener('click', () => {
+        notaZoom = notaZoom < 1.8 ? 2 : 1;
+        applyNotaTransform();
+      });
+      document.getElementById('confOpsNotaViewport')?.addEventListener('wheel', (ev) => {
+        ev.preventDefault();
+        const delta = ev.deltaY < 0 ? 0.25 : -0.25;
+        notaZoom = Math.min(4, Math.max(0.5, +(notaZoom + delta).toFixed(2)));
+        applyNotaTransform();
+      }, { passive: false });
+
+      document.querySelectorAll('.conf-nota-thumb').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.notaIdx) || 0;
+          const p = photos[i];
+          if (!p) return;
+          const img = document.getElementById('confOpsNotaPreview');
+          const dl = document.getElementById('confOpsNotaDl');
+          if (img) img.src = p.dataUrl;
+          if (dl) dl.href = p.dataUrl;
+          notaZoom = 1; notaRot = 0;
+          applyNotaTransform();
+          document.querySelectorAll('.conf-nota-thumb').forEach(b => {
+            b.classList.toggle('border-blue-600', b === btn);
+            b.classList.toggle('bg-blue-50', b === btn);
+            b.classList.toggle('border-slate-200', b !== btn);
+            b.classList.toggle('bg-white', b !== btn);
+          });
+        });
+      });
+
+      document.getElementById('confOpsKasSel')?.addEventListener('change', e => {
+        const k = e.target.value;
+        document.getElementById('confOpsFromAcc').value = getKeuAccountsByKas(k)[0]?.name || `${k} - Tunai`;
+      });
+
+      document.getElementById('formConfirmShopOps')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const date = String(fd.get('date') || keuTodayIso());
+        const category = 'Biaya Operasional';
+        const kasSource = String(fd.get('kasSource') || 'Kas Besar');
+        const amount = Math.round(Number(fd.get('amount')) || 0);
+        const fromAccount = String(fd.get('fromAccount') || '').trim();
+        const toAccount = String(fd.get('toAccount') || '').trim();
+        const note = String(fd.get('note') || '').trim();
+
+        const itemsDetailed = [];
+        bodyEl?.querySelectorAll('.ops-item-row').forEach(tr => {
+          const name = String(tr.querySelector('.ops-it-name')?.value || '').trim();
+          const qty = Number(tr.querySelector('.ops-it-qty')?.value) || 0;
+          const unit = String(tr.querySelector('.ops-it-unit')?.value || 'pcs').trim();
+          const price = Math.round(Number(tr.querySelector('.ops-it-price')?.value) || 0);
+          if (name) itemsDetailed.push({ name, qty, unit, price, subtotal: Math.round(qty * price) });
+        });
+        if (itemsDetailed.length === 0) return showToast('Isi minimal 1 rincian barang');
+        if (amount <= 0) return showToast('Nominal total harus lebih dari 0');
+
+        const titleText = itemsDetailed.map(it =>
+          it.price > 0
+            ? `${it.name} (${it.qty} ${it.unit} × ${formatRp(it.price)})`
+            : `${it.name} (${it.qty} ${it.unit})`
+        ).join(', ');
+        const journalNo = generateKeuJournalNo(kasSource, date);
+        const desc = `${titleText}${note ? ' — ' + note : ''}`;
+        const finId = 'FIN-' + Date.now() + '-' + Math.floor(Math.random() * 999);
+        const journalLines = buildKeuJournalLines({ kas: kasSource, type: 'Keluar', category, desc, fromAccount, toAccount, amount });
+
+        data.financeLogs.unshift({
+          id: finId, date, journalNo, kas: kasSource, type: 'Keluar', category, desc, amount, fromAccount, toAccount, journalLines, sourceRef: s.id, sourceType: 'biaya_ops', createdAt: new Date().toISOString(), createdBy: currentRole
+        });
+        if (!Array.isArray(data.opsExpenses)) data.opsExpenses = [];
+        data.opsExpenses.unshift({
+          id: 'OPS-' + Date.now() + '-' + Math.floor(Math.random() * 999), date, shopReqId: s.id, title: titleText, items: itemsDetailed, requester: s.requester || '', category, kasSource, fromAccount, toAccount, amount, note, financeLogId: finId, journalNo, confirmedBy: currentRole, confirmedAt: new Date().toISOString()
+        });
+
+        s.opsConfirmed = true;
+        s.opsConfirmedAt = new Date().toISOString();
+        saveData();
+        closeModal();
+        renderCurrentTab();
+        showToast(`Rincian tersimpan ke Biaya Operasional (${kasSource}) & jurnal otomatis dibuat`);
+      });
+    }
+
+    function openKeuOpsManualModal() {
+      if (!isAdminRole()) return showNoAccessPopup();
+      const dlOpts = getKeuAllAccountNames().map(n => `<option value="${keuEsc(n)}"></option>`).join('');
+      const kbFirst = getKeuAccountsByKas('Kas Besar')[0]?.name || 'Kas Besar - BCA';
+      openModal('Input Biaya Operasional Manual', `
+        <form id="formKeuOpsManual" class="space-y-3">
+          <datalist id="keuOpsManDatalist">${dlOpts}</datalist>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal</label>
+              <input name="date" type="date" required value="${keuTodayIso()}" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Kategori Biaya</label>
+              <select name="category" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-slate-50 font-medium">
+                ${KEU_OPS_CATS.map(c => `<option value="${keuEsc(c)}">${keuEsc(c)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Uraian / Nama Biaya</label>
+            <input name="title" required placeholder="Mis. Listrik & Air Januari / Bensin Kurir..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Sumber Kas</label>
+              <select id="manOpsKasSel" name="kasSource" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-slate-50 font-bold">
+                <option value="Kas Besar">Kas Besar</option>
+                <option value="Kas Kecil">Kas Kecil (Otomatis Jurnal)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Nominal (Rp)</label>
+              <input name="amount" type="number" min="1" step="1" required placeholder="0" class="w-full px-3 py-2 text-sm font-bold border border-slate-300 rounded-lg" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Keluar Dari Rekening</label>
+              <input id="manOpsFromAcc" name="fromAccount" list="keuOpsManDatalist" required value="${keuEsc(kbFirst)}" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Penerima / Vendor</label>
+              <input name="toAccount" placeholder="PLN / Toko / Kurir..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+            </div>
+          </div>
+          <button type="submit" class="w-full py-2.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-800 rounded-lg">Simpan Biaya Operasional</button>
+        </form>
+      `);
+      document.getElementById('manOpsKasSel')?.addEventListener('change', e => {
+        const k = e.target.value;
+        document.getElementById('manOpsFromAcc').value = getKeuAccountsByKas(k)[0]?.name || `${k} - Tunai`;
+      });
+      document.getElementById('formKeuOpsManual')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const date = String(fd.get('date') || keuTodayIso());
+        const category = String(fd.get('category') || 'Biaya Operasional');
+        const title = String(fd.get('title') || '').trim();
+        const kasSource = String(fd.get('kasSource') || 'Kas Besar');
+        const amount = Math.round(Number(fd.get('amount')) || 0);
+        const fromAccount = String(fd.get('fromAccount') || '').trim();
+        const toAccount = String(fd.get('toAccount') || '').trim() || 'Vendor / Penerima';
+        if (amount <= 0) return showToast('Nominal harus lebih dari 0');
+
+        const journalNo = generateKeuJournalNo(kasSource, date);
+        const finId = 'FIN-' + Date.now() + '-' + Math.floor(Math.random() * 999);
+        const journalLines = buildKeuJournalLines({ kas: kasSource, type: 'Keluar', category, desc: title, fromAccount, toAccount, amount });
+
+        data.financeLogs.unshift({
+          id: finId, date, journalNo, kas: kasSource, type: 'Keluar', category, desc: title, amount, fromAccount, toAccount, journalLines, sourceType: 'biaya_ops', createdAt: new Date().toISOString(), createdBy: currentRole
+        });
+        if (!Array.isArray(data.opsExpenses)) data.opsExpenses = [];
+        data.opsExpenses.unshift({
+          id: 'OPS-' + Date.now() + '-' + Math.floor(Math.random() * 999), date, shopReqId: '', title, requester: currentRole, category, kasSource, fromAccount, toAccount, amount, note: '', financeLogId: finId, journalNo, confirmedBy: currentRole, confirmedAt: new Date().toISOString()
+        });
+        saveData();
+        closeModal();
+        renderCurrentTab();
+        showToast('Biaya operasional tersimpan');
+      });
+    }
+
+    function deleteKeuOps(opsId) {
+      if (!isAdminRole()) return showNoAccessPopup();
+      if (!confirm('Hapus biaya operasional ini beserta mutasi kas/jurnal terkait?')) return;
+      const target = (data.opsExpenses || []).find(e => e.id === opsId);
+      data.opsExpenses = (data.opsExpenses || []).filter(e => e.id !== opsId);
+      if (target) {
+        if (target.financeLogId) data.financeLogs = (data.financeLogs || []).filter(x => x.id !== target.financeLogId);
+        if (target.shopReqId) {
+          const s = (data.shoppingRequests || []).find(x => x.id === target.shopReqId);
+          if (s) s.opsConfirmed = false;
+        }
+      }
+      saveData();
+      renderCurrentTab();
+      showToast('Biaya operasional dihapus');
+    }
+
+    function renderKeuOps() {
+      if (!isAdminRole()) return;
+      const mInput = document.getElementById('keuOpsMonth');
+      if (mInput && !mInput.value) mInput.value = keuThisMonthIso();
+      const month = mInput ? mInput.value : '';
+      const qFilter = document.getElementById('keuOpsQueueFilter')?.value || 'pending';
+
+      const opsAll = (data.opsExpenses || []).filter(e => !month || String(e.date || '').startsWith(month));
+      const opsKb = opsAll.filter(e => e.kasSource === 'Kas Besar').sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      const opsKk = opsAll.filter(e => e.kasSource === 'Kas Kecil').sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      const sumKb = opsKb.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const sumKk = opsKk.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+
+      const statsEl = document.getElementById('keuOpsStats');
+      if (statsEl) {
+        statsEl.innerHTML = `
+          <div class="bg-white rounded-xl border border-blue-200 p-4 shadow-sm">
+            <p class="text-[11px] text-blue-700 font-semibold">Biaya Ops — Kas Besar</p>
+            <p class="text-xl font-extrabold text-blue-950 mt-1">${formatRp(sumKb)}</p>
+            <p class="text-[10px] text-slate-500 mt-1">${opsKb.length} transaksi</p>
+          </div>
+          <div class="bg-white rounded-xl border border-teal-200 p-4 shadow-sm">
+            <p class="text-[11px] text-teal-700 font-semibold">Biaya Ops — Kas Kecil</p>
+            <p class="text-xl font-extrabold text-teal-950 mt-1">${formatRp(sumKk)}</p>
+            <p class="text-[10px] text-slate-500 mt-1">${opsKk.length} transaksi (berjurnal otomatis)</p>
+          </div>
+          <div class="bg-slate-900 text-white rounded-xl p-4 shadow-sm">
+            <p class="text-[11px] text-amber-300 font-semibold">Grand Total Biaya Operasional</p>
+            <p class="text-xl font-extrabold mt-1">${formatRp(sumKb + sumKk)}</p>
+            <p class="text-[10px] text-slate-300 mt-1">Periode ${month || 'Semua'}</p>
+          </div>`;
+      }
+
+      // Render Queue from Pengajuan Belanja
+      const confirmedIds = new Set((data.opsExpenses || []).map(e => e.shopReqId).filter(Boolean));
+      const shops = (data.shoppingRequests || []).filter(s => {
+        const isDone = confirmedIds.has(s.id) || s.opsConfirmed;
+        const stNorm = (s.status === 'Disetujui' || s.status === 'Sudah Dibelanjakan') ? 'ACC' : (s.status || 'Diajukan');
+        if (qFilter === 'pending') return !isDone;
+        if (qFilter === 'acc') return !isDone && (stNorm === 'ACC' || s.bought);
+        return true;
+      }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+      const qBody = document.getElementById('keuOpsQueueBody');
+      if (qBody) {
+        qBody.innerHTML = shops.length ? shops.map(s => {
+          const isDone = confirmedIds.has(s.id) || s.opsConfirmed;
+          const stNorm = (s.status === 'Disetujui' || s.status === 'Sudah Dibelanjakan') ? 'ACC' : (s.status || 'Diajukan');
+          const itemsStr = Array.isArray(s.items) && s.items.length
+            ? s.items.map(it => `${it.name} (${it.qty || 0} ${it.unit || 'pcs'})`).join(', ')
+            : (s.itemName || '-');
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 whitespace-nowrap font-medium">${formatDateID(s.date)}</td>
+              <td class="py-2.5 px-3 min-w-[200px] text-slate-800">${keuEsc(itemsStr)}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap text-slate-600">${keuEsc(s.requester || '-')}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${pcShopStatusBadge(stNorm)}">${stNorm}</span></td>
+              <td class="py-2.5 px-3 whitespace-nowrap">${s.bought ? '<span class="text-teal-700 font-bold">✓ Terbeli</span>' : '<span class="text-slate-400">Belum</span>'}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap">
+                ${(() => {
+                  const photos = Array.isArray(s.notaPhotos) ? s.notaPhotos.filter(p => p && p.dataUrl) : [];
+                  if (photos.length > 0) {
+                    return `<button type="button" onclick="openShopNotaModal('${keuEsc(s.id)}')" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-900 border border-blue-200 text-[10px] font-bold transition" title="Lihat / unduh foto nota dari PC"><img src="${photos[0].dataUrl}" alt="Nota" class="w-5 h-5 rounded object-cover border border-blue-200" /><span>Nota (${photos.length})</span></button>`;
+                  }
+                  return `<span class="text-[10px] text-slate-400 italic">Belum ada</span>`;
+                })()}
+              </td>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap">
+                ${isDone
+                  ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">✓ Sudah Masuk Biaya Ops</span>`
+                  : `<button type="button" onclick="openConfirmShopToOpsModal('${keuEsc(s.id)}')" class="px-3 py-1.5 text-[10px] font-bold rounded-lg bg-indigo-700 text-white hover:bg-indigo-600 transition">✓ Konfirmasi → Biaya Ops</button>`}
+              </td>
+            </tr>`;
+        }).join('') : `<tr><td colspan="7" class="py-6 text-center text-slate-400">Tidak ada pengajuan belanja pada antrean ini.</td></tr>`;
+      }
+
+      const renderOpsRows = (arr, bodyId, footId, badgeId, sum) => {
+        const badge = document.getElementById(badgeId);
+        if (badge) badge.textContent = formatRp(sum);
+        const body = document.getElementById(bodyId);
+        const foot = document.getElementById(footId);
+        if (body) {
+          body.innerHTML = arr.length ? arr.map((e, i) => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2.5 px-3 text-slate-500">${i + 1}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap font-medium">${formatDateID(e.date)}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap font-mono text-[10px] font-bold text-indigo-700">${keuEsc(e.journalNo || '-')}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap">${keuEsc(e.category)}</td>
+              <td class="py-2.5 px-3 min-w-[200px] text-slate-900 font-medium">${keuEsc(e.title)}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap text-rose-800">${keuEsc(e.fromAccount)}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap text-slate-700">${keuEsc(e.toAccount || '-')}</td>
+              <td class="py-2.5 px-3 text-right font-bold text-rose-700 whitespace-nowrap">${formatRp(e.amount)}</td>
+              <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+                ${e.financeLogId ? `<button type="button" onclick="openKeuJournalModal('${keuEsc(e.financeLogId)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-slate-100 text-slate-700 hover:bg-slate-200">Jurnal</button>` : ''}
+                <button type="button" onclick="deleteKeuOps('${keuEsc(e.id)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-rose-50 text-rose-700 hover:bg-rose-100">Hapus</button>
+              </td>
+            </tr>`).join('') : `<tr><td colspan="9" class="py-6 text-center text-slate-400">Belum ada biaya operasional dari sumber rekening ini pada periode ini.</td></tr>`;
+        }
+        if (foot) foot.innerHTML = `<tr><td colspan="7" class="py-2.5 px-3 text-right">Subtotal</td><td class="py-2.5 px-3 text-right text-rose-800">${formatRp(sum)}</td><td></td></tr>`;
+      };
+      renderOpsRows(opsKb, 'keuOpsKbBody', 'keuOpsKbFoot', 'keuOpsKbBadge', sumKb);
+      renderOpsRows(opsKk, 'keuOpsKkBody', 'keuOpsKkFoot', 'keuOpsKkBadge', sumKk);
+    }
+
+    // ---- RENDER 4: LAPORAN HARIAN & ARUS KAS ----
+    function setKeuHarianPreset(mode) {
+      const sEl = document.getElementById('keuHarianStart');
+      const eEl = document.getElementById('keuHarianEnd');
+      const today = keuTodayIso();
+      if (mode === 'today') {
+        if (sEl) sEl.value = today;
+        if (eEl) eEl.value = today;
+      } else {
+        if (sEl) sEl.value = today.slice(0, 7) + '-01';
+        if (eEl) eEl.value = today;
+      }
+      renderKeuHarian();
+    }
+
+    function renderKeuHarian() {
+      if (!isAdminRole()) return;
+      const sEl = document.getElementById('keuHarianStart');
+      const eEl = document.getElementById('keuHarianEnd');
+      const accSel = document.getElementById('keuHarianAccountFilter');
+      if (sEl && !sEl.value) sEl.value = keuTodayIso().slice(0, 7) + '-01';
+      if (eEl && !eEl.value) eEl.value = keuTodayIso();
+      const startIso = sEl ? sEl.value : keuTodayIso();
+      const endIso = eEl ? eEl.value : keuTodayIso();
+
+      if (accSel) {
+        const prev = accSel.value || 'all';
+        const names = getKeuAllAccountNames();
+        accSel.innerHTML = `<option value="all">Semua Rekening</option>` +
+          `<option value="__KB__">Semua Kas Besar</option>` +
+          `<option value="__KK__">Semua Kas Kecil</option>` +
+          names.map(n => `<option value="${keuEsc(n)}">${keuEsc(n)}</option>`).join('');
+        if (Array.from(accSel.options).some(o => o.value === prev)) accSel.value = prev;
+      }
+      const accFilter = accSel ? accSel.value : 'all';
+
+      const subEl = document.getElementById('keuHarianSubtitle');
+      if (subEl) subEl.textContent = startIso === endIso ? `Tanggal: ${formatDateID(startIso)}` : `Periode: ${formatDateID(startIso)} s/d ${formatDateID(endIso)}`;
+
+      const kb = getKeuTotalsInRange('Kas Besar', startIso, endIso);
+      const kk = getKeuTotalsInRange('Kas Kecil', startIso, endIso);
+      const gOpen = kb.opening + kk.opening;
+      const gDeb = kb.debit + kk.debit;
+      const gKred = kb.credit + kk.credit;
+      const gClose = kb.closing + kk.closing;
+
+      const sBody = document.getElementById('keuHarianSummaryBody');
+      const sFoot = document.getElementById('keuHarianSummaryFoot');
+      if (sBody) {
+        sBody.innerHTML = `
+          <tr class="hover:bg-blue-50/40">
+            <td class="py-3.5 px-4 font-bold text-blue-950 flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-blue-700"></span>Rekening Kas Besar</td>
+            <td class="py-3.5 px-4 text-right font-semibold text-slate-700 whitespace-nowrap">${formatRp(kb.opening)}</td>
+            <td class="py-3.5 px-4 text-right font-bold text-emerald-700 whitespace-nowrap">${formatRp(kb.debit)}</td>
+            <td class="py-3.5 px-4 text-right font-bold text-rose-700 whitespace-nowrap">${formatRp(kb.credit)}</td>
+            <td class="py-3.5 px-4 text-right font-extrabold text-blue-950 whitespace-nowrap">${formatRp(kb.closing)}</td>
+          </tr>
+          <tr class="hover:bg-teal-50/40">
+            <td class="py-3.5 px-4 font-bold text-teal-950 flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-teal-600"></span>Rekening Kas Kecil</td>
+            <td class="py-3.5 px-4 text-right font-semibold text-slate-700 whitespace-nowrap">${formatRp(kk.opening)}</td>
+            <td class="py-3.5 px-4 text-right font-bold text-emerald-700 whitespace-nowrap">${formatRp(kk.debit)}</td>
+            <td class="py-3.5 px-4 text-right font-bold text-rose-700 whitespace-nowrap">${formatRp(kk.credit)}</td>
+            <td class="py-3.5 px-4 text-right font-extrabold text-teal-950 whitespace-nowrap">${formatRp(kk.closing)}</td>
+          </tr>`;
+      }
+      if (sFoot) {
+        sFoot.innerHTML = `
+          <tr>
+            <td class="py-3.5 px-4 uppercase tracking-wide">Grand Total</td>
+            <td class="py-3.5 px-4 text-right whitespace-nowrap">${formatRp(gOpen)}</td>
+            <td class="py-3.5 px-4 text-right text-emerald-800 whitespace-nowrap">${formatRp(gDeb)}</td>
+            <td class="py-3.5 px-4 text-right text-rose-800 whitespace-nowrap">${formatRp(gKred)}</td>
+            <td class="py-3.5 px-4 text-right whitespace-nowrap">${formatRp(gClose)}</td>
+          </tr>`;
+      }
+
+      // Arus Kas Per Hari Berdasarkan Rekening Sumber
+      const cfLogs = getNormalizedKeuLogs().filter(l => {
+        if (startIso && l.date < startIso) return false;
+        if (endIso && l.date > endIso) return false;
+        if (accFilter === '__KB__') return l.kas === 'Kas Besar';
+        if (accFilter === '__KK__') return l.kas === 'Kas Kecil';
+        if (accFilter !== 'all') {
+          const srcAcc = l.type === 'Masuk' ? l.toAccount : l.fromAccount;
+          return srcAcc === accFilter || l.fromAccount === accFilter || l.toAccount === accFilter;
+        }
+        return true;
+      }).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.journalNo).localeCompare(String(b.journalNo)));
+
+      const cfBadge = document.getElementById('keuHarianCfBadge');
+      if (cfBadge) cfBadge.textContent = `${cfLogs.length} Transaksi`;
+
+      const groups = new Map();
+      cfLogs.forEach(l => {
+        if (!groups.has(l.date)) groups.set(l.date, []);
+        groups.get(l.date).push(l);
+      });
+
+      const cfBody = document.getElementById('keuHarianCashflowBody');
+      const cfFoot = document.getElementById('keuHarianCashflowFoot');
+      let grandIn = 0, grandOut = 0;
+      const htmlRows = [];
+      groups.forEach((items, dKey) => {
+        let dayIn = 0, dayOut = 0;
+        items.forEach(l => {
+          const srcAcc = l.type === 'Masuk' ? l.toAccount : l.fromAccount;
+          if (l.type === 'Masuk') { dayIn += l.amount; grandIn += l.amount; }
+          else { dayOut += l.amount; grandOut += l.amount; }
+          const jHtml = (l.journalLines || []).map(ln =>
+            `<div class="text-[10px] leading-snug ${ln.credit > 0 ? 'text-rose-700 pl-2' : 'text-emerald-800'}">
+              ${ln.debit > 0 ? 'D:' : 'K:'} <strong>${keuEsc(ln.account)}</strong> (${formatRp(ln.debit || ln.credit)})
+            </div>`).join('');
+          htmlRows.push(`
+            <tr class="hover:bg-slate-50 align-top">
+              <td class="py-2.5 px-3 whitespace-nowrap font-semibold text-slate-800">${formatDateID(l.date)}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap font-semibold text-slate-900">${keuEsc(srcAcc)}</td>
+              <td class="py-2.5 px-3 whitespace-nowrap space-y-1">
+                <div><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${l.kas === 'Kas Kecil' ? 'bg-teal-100 text-teal-800' : 'bg-blue-100 text-blue-800'}">${keuEsc(l.kas)}</span></div>
+                ${(l.sourceType === 'biaya_ops' && l.sourceRef) ? `<div><span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">Pengajuan PC</span></div>` : ''}
+              </td>
+              <td class="py-2.5 px-3 min-w-[210px]">
+                <div class="font-mono text-[10px] font-bold text-indigo-700 mb-0.5">${keuEsc(l.journalNo)}</div>
+                ${jHtml}
+              </td>
+              <td class="py-2.5 px-3 min-w-[180px]">
+                <div class="text-slate-800 font-medium">${keuEsc(l.desc || '-')}</div>
+                <div class="text-[10px] text-slate-500 mt-0.5">${keuEsc(l.fromAccount)} → ${keuEsc(l.toAccount)}</div>
+              </td>
+              <td class="py-2.5 px-3 text-right font-bold text-emerald-700 whitespace-nowrap">${l.type === 'Masuk' ? formatRp(l.amount) : '-'}</td>
+              <td class="py-2.5 px-3 text-right font-bold text-rose-700 whitespace-nowrap">${l.type === 'Keluar' ? formatRp(l.amount) : '-'}</td>
+            </tr>`);
+        });
+        htmlRows.push(`
+          <tr class="bg-slate-100 font-bold text-slate-800 border-t border-slate-300">
+            <td colspan="5" class="py-2 px-3 text-right">Subtotal ${formatDateID(dKey)}</td>
+            <td class="py-2 px-3 text-right text-emerald-800 whitespace-nowrap">${formatRp(dayIn)}</td>
+            <td class="py-2 px-3 text-right text-rose-800 whitespace-nowrap">${formatRp(dayOut)}</td>
+          </tr>`);
+      });
+
+      if (cfBody) cfBody.innerHTML = htmlRows.length ? htmlRows.join('') : `<tr><td colspan="7" class="py-8 text-center text-slate-400">Belum ada arus kas pada periode &amp; filter rekening ini.</td></tr>`;
+      if (cfFoot) {
+        cfFoot.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-3 px-3 text-right uppercase tracking-wide">Grand Total Arus Kas (Net: ${formatRp(grandIn - grandOut)})</td>
+            <td class="py-3 px-3 text-right text-emerald-800 whitespace-nowrap">${formatRp(grandIn)}</td>
+            <td class="py-3 px-3 text-right text-rose-800 whitespace-nowrap">${formatRp(grandOut)}</td>
+          </tr>`;
+      }
+    }
+
+    // ---- EKSPOR EXCEL KEUANGAN ----
+    function exportKeuExcel(scope) {
+      if (!isAdminRole()) return showNoAccessPopup();
+      if (typeof XLSX === 'undefined') return showToast('Library Excel belum termuat.');
+      const wb = XLSX.utils.book_new();
+      const logs = getNormalizedKeuLogs();
+      if (scope === 'kasbesar' || scope === 'harian') {
+        const rows = logs.filter(l => l.kas === 'Kas Besar').map((l, i) => ({
+          No: i + 1, Tanggal: l.date, No_Jurnal: l.journalNo, Jenis: l.type, Kategori: l.category,
+          Keterangan: l.desc, Keluar_Dari_Rekening: l.fromAccount, Masuk_Ke_Rekening: l.toAccount,
+          Debit: l.type === 'Masuk' ? l.amount : 0, Kredit: l.type === 'Keluar' ? l.amount : 0
+        }));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: 'Kosong' }]), 'Kas_Besar');
+      }
+      if (scope === 'kaskecil' || scope === 'harian') {
+        const rows = logs.filter(l => l.kas === 'Kas Kecil').map((l, i) => ({
+          No: i + 1, Tanggal: l.date, No_Jurnal: l.journalNo,
+          Sumber: (l.sourceType === 'biaya_ops' && l.sourceRef) ? 'Pengajuan PC' : (l.sourceType === 'biaya_ops' ? 'Biaya Ops' : 'Manual/Transfer'),
+          Jurnal_Otomatis: (l.journalLines || []).map(ln => `${ln.debit > 0 ? 'D' : 'K'}: ${ln.account} (${ln.debit || ln.credit})`).join(' | '),
+          Jenis: l.type, Kategori: l.category,
+          Keterangan: l.desc, Dari_Rekening: l.fromAccount, Ke_Rekening: l.toAccount,
+          Debit: l.type === 'Masuk' ? l.amount : 0, Kredit: l.type === 'Keluar' ? l.amount : 0
+        }));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: 'Kosong' }]), 'Kas_Kecil');
+      }
+      if (scope === 'ops' || scope === 'harian') {
+        const rows = (data.opsExpenses || []).map((e, i) => ({
+          No: i + 1, Tanggal: e.date, No_Jurnal: e.journalNo, Sumber_Kas: e.kasSource, Kategori: e.category,
+          Uraian: e.title, Rekening_Pengeluar: e.fromAccount, Penerima: e.toAccount, Nominal: e.amount
+        }));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: 'Kosong' }]), 'Biaya_Operasional');
+      }
+      if (scope === 'harian') {
+        const sIso = document.getElementById('keuHarianStart')?.value || '';
+        const eIso = document.getElementById('keuHarianEnd')?.value || '';
+        const kb = getKeuTotalsInRange('Kas Besar', sIso, eIso);
+        const kk = getKeuTotalsInRange('Kas Kecil', sIso, eIso);
+        const sumRows = [
+          { Rekening: 'Kas Besar', Saldo_Awal: kb.opening, Debit: kb.debit, Kredit: kb.credit, Saldo_Akhir: kb.closing },
+          { Rekening: 'Kas Kecil', Saldo_Awal: kk.opening, Debit: kk.debit, Kredit: kk.credit, Saldo_Akhir: kk.closing },
+          { Rekening: 'GRAND TOTAL', Saldo_Awal: kb.opening + kk.opening, Debit: kb.debit + kk.debit, Kredit: kb.credit + kk.credit, Saldo_Akhir: kb.closing + kk.closing }
+        ];
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sumRows), 'Laporan_Harian');
+      }
+      XLSX.writeFile(wb, `Keuangan_Produksi_Kotabi_${scope}_${keuTodayIso()}.xlsx`);
+      showToast('File Excel Keuangan berhasil diunduh');
+    }
 
 </script>
   <!-- Overlay jika sesi di-kick oleh Admin -->
