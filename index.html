@@ -163,8 +163,14 @@
             <p id="currentPageLabel" class="text-xs text-amber-200 font-semibold">Database Job Order</p>
           </div>
         </div>
-        <div id="headerDateBox" class="shrink-0 text-right px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-white/10 border border-white/25 backdrop-blur-sm shadow-sm">
-          <p id="headerDayDate" class="text-sm sm:text-base md:text-lg font-extrabold text-amber-300 leading-tight tracking-tight whitespace-nowrap">-</p>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" id="btnRoleNotif" onclick="openRoleNotifModal()" aria-label="Notifikasi Tugas" title="Notifikasi Tugas per Role" class="relative w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-white/10 hover:bg-white/20 border border-white/25 backdrop-blur-sm text-amber-300 flex items-center justify-center shadow-sm transition">
+            <i data-lucide="bell" class="w-5 h-5"></i>
+            <span id="roleNotifBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-rose-600 text-white text-[10px] font-extrabold leading-5 text-center ring-2 ring-blue-950 shadow">0</span>
+          </button>
+          <div id="headerDateBox" class="shrink-0 text-right px-4 sm:px-5 py-2 sm:py-2.5 rounded-xl bg-white/10 border border-white/25 backdrop-blur-sm shadow-sm">
+            <p id="headerDayDate" class="text-sm sm:text-base md:text-lg font-extrabold text-amber-300 leading-tight tracking-tight whitespace-nowrap">-</p>
+          </div>
         </div>
 
       </div>
@@ -836,6 +842,7 @@
                   <th class="px-3 py-2">Target Bulanan</th>
                   <th class="px-3 py-2">Pencapaian</th>
                   <th class="px-3 py-2 text-center">Nilai</th>
+                  <th class="px-3 py-2 text-center">Laporan</th>
                   <th class="px-3 py-2 text-right">Aksi</th>
                 </tr>
               </thead>
@@ -859,6 +866,7 @@
                   <th class="px-3 py-2">Target Bulanan OKR</th>
                   <th class="px-3 py-2">Pencapaian</th>
                   <th class="px-3 py-2 text-center">Nilai</th>
+                  <th class="px-3 py-2 text-center">Laporan</th>
                   <th class="px-3 py-2 text-right">Aksi</th>
                 </tr>
               </thead>
@@ -965,6 +973,7 @@
                   <th class="px-3 py-2">Target Bulanan</th>
                   <th class="px-3 py-2">Pencapaian</th>
                   <th class="px-3 py-2 text-center">Nilai</th>
+                  <th class="px-3 py-2 text-center">Laporan</th>
                   <th class="px-3 py-2 text-right">Aksi</th>
                 </tr>
               </thead>
@@ -988,6 +997,7 @@
                   <th class="px-3 py-2">Target Bulanan OKR</th>
                   <th class="px-3 py-2">Pencapaian</th>
                   <th class="px-3 py-2 text-center">Nilai</th>
+                  <th class="px-3 py-2 text-center">Laporan</th>
                   <th class="px-3 py-2 text-right">Aksi</th>
                 </tr>
               </thead>
@@ -1087,6 +1097,7 @@
                   <th class="px-3 py-2">Indikator / Kegiatan</th>
                   <th class="px-3 py-2">Pencapaian</th>
                   <th class="px-3 py-2 text-center">Nilai</th>
+                  <th class="px-3 py-2 text-center">Laporan</th>
                   <th class="px-3 py-2 text-right">Aksi</th>
                 </tr>
               </thead>
@@ -1110,6 +1121,7 @@
                   <th class="px-3 py-2">Indikator / Kegiatan OKR</th>
                   <th class="px-3 py-2">Pencapaian</th>
                   <th class="px-3 py-2 text-center">Nilai</th>
+                  <th class="px-3 py-2 text-center">Laporan</th>
                   <th class="px-3 py-2 text-right">Aksi</th>
                 </tr>
               </thead>
@@ -1709,6 +1721,7 @@
     }
 
     function saveData() {
+      setTimeout(() => { if (typeof updateRoleNotifBadge === 'function') updateRoleNotifBadge(); }, 0);
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
       if (getCloudUrl()) pushToCloud(true);
     }
@@ -2001,15 +2014,17 @@
         const origOpts = Array.from(sel.options).map(o => {
           const val = o.value || '';
           const jo = (Array.isArray(data?.jobOrders) ? data.jobOrders.find(j => j.id === val) : null);
+          if (val && val !== '__ALL__' && !jo) return null;
           const extra = jo ? `${jo.id || ''} ${jo.client || ''} ${jo.product || ''}` : '';
+          const liveText = jo ? `${jo.id} — ${jo.client || ''}` : (o.textContent || '').trim();
           return {
             value: val,
-            text: (o.textContent || '').trim(),
+            text: (o.textContent || '').trim() || liveText,
             disabled: o.disabled,
             searchText: `${val} ${o.textContent || ''} ${extra}`.toLowerCase(),
             client: jo ? (jo.client || '') : ''
           };
-        }).filter(o => o.value && !o.disabled);
+        }).filter(o => o && o.value && !o.disabled);
         if (origOpts.length === 0) return;
         sel.dataset.joSearchEnhanced = '1';
 
@@ -2506,6 +2521,7 @@
         if (btn.textContent.includes('+ Input')) btn.classList.toggle('hidden', !canEditKpi());
       });
       switchTab(perm.defaultTab);
+      if (typeof updateRoleNotifBadge === 'function') updateRoleNotifBadge();
     }
 
     function switchTab(tab) {
@@ -3231,6 +3247,9 @@
       }
 
       tbody.innerHTML = filtered.map(jo => {
+        if (typeof isJoEnteredWarehouse === 'function' && isJoEnteredWarehouse(jo)) {
+          jo.processStage = 'Masuk Gudang';
+        }
         const proc = jo.processStage || 'Briefing JO';
         const canEditCore = canEditJo();
         return `
@@ -3873,18 +3892,31 @@
         if (item.components.length > 0) syncJoFromComponents(item);
         if (jo) {
           const idx = data.jobOrders.findIndex(j => j.id === editId);
-          data.jobOrders[idx] = { ...jo, ...item };
-          if (item.id && item.id !== editId) {
-            (data.fgLogs || []).forEach(l => { if (l.joId === editId) l.joId = item.id; });
-            (data.qcLogs || []).forEach(l => { if (l.joId === editId) l.joId = item.id; });
-            (data.financeLogs || []).forEach(l => { if (l.joId === editId) l.joId = item.id; });
-            (data.materialLogs || []).forEach(l => { if (l.joId === editId) l.joId = item.id; });
-            (data.tailorLogs || []).forEach(l => { if (l.joId === editId) l.joId = item.id; });
+          const mergedJo = { ...jo, ...item };
+          data.jobOrders[idx] = mergedJo;
+          const matchJoId = (rec) => rec && (rec.joId === editId || rec.joId === mergedJo.id);
+          const syncRecMeta = (rec, opts = {}) => {
+            if (!matchJoId(rec)) return;
+            rec.joId = mergedJo.id;
+            if (opts.client && ('client' in rec || opts.forceClient)) rec.client = mergedJo.client;
+            if (opts.pic && ('pic' in rec || opts.forcePic)) rec.pic = mergedJo.pic;
+            if (opts.mitra && ('mitra' in rec || opts.forceMitra)) rec.mitra = mergedJo.mitra;
+            if (opts.product && !rec.product && mergedJo.product) rec.product = mergedJo.product;
+          };
+          (data.fgLogs || []).forEach(l => syncRecMeta(l, { client: true }));
+          (data.qcLogs || []).forEach(l => syncRecMeta(l, { client: true }));
+          (data.financeLogs || []).forEach(l => syncRecMeta(l, { client: true }));
+          (data.materialLogs || []).forEach(l => syncRecMeta(l, { client: true }));
+          (data.tailorLogs || []).forEach(l => syncRecMeta(l, { client: true }));
+          (data.bordirLogs || []).forEach(b => syncRecMeta(b, { client: true, forceClient: true, pic: true, mitra: true, product: true }));
+          (data.hppLogs || []).forEach(h => syncRecMeta(h, { client: true, forceClient: true, pic: true, mitra: true, product: true }));
+          (data.slipGajiLogs || []).forEach(s => syncRecMeta(s, { client: true, forceClient: true }));
+          if (mergedJo.id && mergedJo.id !== editId) {
             const newDaily = {};
             Object.entries(data.dailyProcesses || {}).forEach(([k, v]) => {
               if (k.endsWith(`|${editId}`)) {
                 const dPart = k.slice(0, k.length - editId.length - 1);
-                newDaily[`${dPart}|${item.id}`] = v;
+                newDaily[`${dPart}|${mergedJo.id}`] = v;
               } else {
                 newDaily[k] = v;
               }
@@ -3894,13 +3926,17 @@
             Object.entries(data.dailyProductProcesses || {}).forEach(([k, v]) => {
               const parts = k.split('|');
               if (parts.length >= 3 && parts[1] === editId) {
-                parts[1] = item.id;
+                parts[1] = mergedJo.id;
                 newDailyProd[parts.join('|')] = v;
               } else {
                 newDailyProd[k] = v;
               }
             });
             data.dailyProductProcesses = newDailyProd;
+          }
+          // Sinkronkan juga nilai counter gudang & badge notifikasi
+          if (Array.isArray(mergedJo.components) && mergedJo.components.length > 0 && typeof syncJoFromComponents === 'function') {
+            syncJoFromComponents(mergedJo);
           }
           if (auditMeta) {
             if (!Array.isArray(data.joAuditLogs)) data.joAuditLogs = [];
@@ -3953,10 +3989,64 @@
       return { passForRate: getJoQcPassForRate(j), orderForRate: qty, isSetMulti: false };
     }
 
+    function hasJoEnteredSewing(jo) {
+      if (!jo) return false;
+      if (isJoEnteredWarehouse(jo) || (Number(jo.qcReject) || 0) > 0) return true;
+      const jahitIdx = PROCESS_STAGES.indexOf('Proses Jahit');
+      const isStageAtLeastJahit = (rawVal) => {
+        const s = String(rawVal || '').trim();
+        if (!s) return false;
+        const clean = s.split(' (+')[0].trim();
+        if (PROCESS_STAGES.indexOf(clean) >= jahitIdx) return true;
+        return clean.toLowerCase().includes('jahit') || clean.toLowerCase().includes('finishing') || clean.toLowerCase().includes('gudang');
+      };
+      if (isStageAtLeastJahit(jo.processStage)) return true;
+      const dailyGlobal = (data.dailyProcesses && typeof data.dailyProcesses === 'object') ? data.dailyProcesses : {};
+      for (const [k, v] of Object.entries(dailyGlobal)) {
+        if (k.endsWith('|' + jo.id) || k.endsWith('__' + jo.id)) {
+          if (isStageAtLeastJahit(v)) return true;
+        }
+      }
+      const dailyProd = (data.dailyProductProcesses && typeof data.dailyProductProcesses === 'object') ? data.dailyProductProcesses : {};
+      const needlePipe = '|' + jo.id + '|';
+      const needleUnd = '__' + jo.id + '__';
+      for (const [k, v] of Object.entries(dailyProd)) {
+        if (k.includes(needlePipe) || k.includes(needleUnd)) {
+          if (isStageAtLeastJahit(v)) return true;
+        }
+      }
+      return false;
+    }
+
+    function isJoEnteredWarehouse(jo) {
+      if (!jo) return false;
+      const st = String(jo.processStage || '').trim().toLowerCase();
+      if (st === 'masuk gudang' || st.includes('masuk gudang')) return true;
+      if ((Number(jo.qcPass) || 0) > 0 || (Number(jo.fgReady) || 0) > 0 || (Number(jo.fgUnfinished) || 0) > 0) return true;
+      const dailyGlobal = (data.dailyProcesses && typeof data.dailyProcesses === 'object') ? data.dailyProcesses : {};
+      for (const [k, v] of Object.entries(dailyGlobal)) {
+        if ((k.endsWith('|' + jo.id) || k.endsWith('__' + jo.id)) && String(v || '').toLowerCase().includes('masuk gudang')) {
+          return true;
+        }
+      }
+      if (Array.isArray(data.fgLogs)) {
+        if (data.fgLogs.some(l => l && l.joId === jo.id && ((Number(l.unfinishedAdd) || 0) > 0 || (Number(l.fromRejectAdd) || 0) > 0 || (Number(l.readyAdd) || 0) > 0))) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     function renderFinishedGoods() {
       let totOrder = 0, totOrderForRate = 0, totMasuk = 0, totUnfin = 0, totReady = 0, totKurang = 0, totPass = 0, totPassForRate = 0, totReject = 0;
-      const activeFgJobs = data.jobOrders.filter(j => !j.shipped);
+      const activeFgJobs = data.jobOrders.filter(j => !j.shipped && hasJoEnteredSewing(j));
       autoRecoverFgCountersFromLogs(activeFgJobs);
+      activeFgJobs.forEach(j => {
+        if (Array.isArray(j.components) && j.components.length > 0 && typeof syncJoFromComponents === 'function') {
+          syncJoFromComponents(j);
+        }
+        if (isJoEnteredWarehouse(j)) j.processStage = 'Masuk Gudang';
+      });
       activeFgJobs.forEach(j => {
         const qty = Number(j.qty) || 0;
         const unfin = Number(j.fgUnfinished) || 0;
@@ -3989,7 +4079,7 @@
 
       const tbody = document.getElementById('fgTableBody');
       if (activeFgJobs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-500">Belum ada Job Order aktif di Gudang. JO yang sudah terkirim pindah ke Rekap JO Selesai.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-500">Belum ada Job Order yang sudah masuk tahap Proses Jahit. JO akan otomatis muncul di sini setelah proses hariannya diinput Proses Jahit.</td></tr>';
       } else {
         tbody.innerHTML = activeFgJobs.map(j => {
           const qty = Number(j.qty) || 0;
@@ -4105,7 +4195,7 @@
 
     function openFgModal(preselectId = '') {
       if (!canEditFg()) return showNoAccessPopup('Hanya <strong>Admin</strong> dan <strong>Gudang Kotabi</strong> yang dapat menginput Gudang Barang & QC.');
-      const activeFgJobs = data.jobOrders.filter(j => !j.shipped);
+      const activeFgJobs = data.jobOrders.filter(j => !j.shipped && hasJoEnteredSewing(j));
       if (activeFgJobs.length === 0) return showToast('Tidak ada Job Order aktif di Gudang (JO terkirim ada di Rekap JO Selesai)');
       const preJo = preselectId ? activeFgJobs.find(j => j.id === preselectId) : null;
       const initialJoId = preJo ? preJo.id : '';
@@ -4509,6 +4599,14 @@
           jo.fgUnfinished = Math.max(0, nextPass - jo.fgReady);
           if (fromRej > 0) jo.qcPassFromReject = (Number(jo.qcPassFromReject) || 0) + fromRej;
           jo.qcReject = Math.max(0, curRej + rejAdd - fromRej);
+        }
+        // Otomatis ubah status proses menjadi Masuk Gudang saat ada input parsial dari Gudang
+        if (uAdd > 0 || fromRej > 0 || rAdd > 0 || (Number(jo.qcPass) || 0) > 0) {
+          jo.processStage = 'Masuk Gudang';
+          if (!data.dailyProcesses || typeof data.dailyProcesses !== 'object') data.dailyProcesses = {};
+          if (!data.dailyProcesses[`${inputDate}|${jo.id}`]) {
+            data.dailyProcesses[`${inputDate}|${jo.id}`] = 'Masuk Gudang';
+          }
         }
         // Otomatis terbitkan Tanggal Aktual Selesai Produksi saat pertama kali ada barang Lolos QC
         if ((uAdd > 0 || fromRej > 0 || (Number(jo.qcPass) || 0) > 0) && !jo.actualFinish) {
@@ -5179,7 +5277,12 @@
       const targetDate = dateStr || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       const activeJos = (data.jobOrders || []).filter(j => {
         const st = String(j.status || '').toLowerCase();
-        return !j.shipped && !st.includes('selesai') && !st.includes('terkirim');
+        if (j.shipped || st.includes('selesai') || st.includes('terkirim')) return false;
+        if (isJoEnteredWarehouse(j)) {
+          if (j.processStage !== 'Masuk Gudang') j.processStage = 'Masuk Gudang';
+          return false;
+        }
+        return true;
       });
       const pending = activeJos.filter(j => !getManualDailyProcess(targetDate, j.id)).length;
       return { total: activeJos.length, pending, date: targetDate };
@@ -5431,7 +5534,37 @@
       const todayNow = new Date();
       const todayIso = `${todayNow.getFullYear()}-${String(todayNow.getMonth() + 1).padStart(2, '0')}-${String(todayNow.getDate()).padStart(2, '0')}`;
       const dt = preselectDate || todayIso;
-      const curProc = getManualDailyProcess(dt, selected.id) || 'Briefing JO';
+      const getMinStageIdxForJo = (joObj) => {
+        if (!joObj) return 0;
+        let maxIdx = 0;
+        const bump = (st) => {
+          const clean = String(st || '').split(' (+')[0].trim();
+          const idx = PROCESS_STAGES.indexOf(clean);
+          if (idx > maxIdx) maxIdx = idx;
+        };
+        bump(joObj.processStage);
+        const dailyGlobal = (data.dailyProcesses && typeof data.dailyProcesses === 'object') ? data.dailyProcesses : {};
+        for (const [k, v] of Object.entries(dailyGlobal)) {
+          if (k.endsWith('|' + joObj.id) || k.endsWith('__' + joObj.id)) bump(v);
+        }
+        return maxIdx;
+      };
+      const getMinStageIdxForProd = (joObj, compName) => {
+        if (!joObj) return 0;
+        let maxIdx = 0;
+        const bump = (st) => {
+          const clean = String(st || '').split(' (+')[0].trim();
+          const idx = PROCESS_STAGES.indexOf(clean);
+          if (idx > maxIdx) maxIdx = idx;
+        };
+        const lp = (typeof getLatestProductProcess === 'function') ? getLatestProductProcess(joObj.id, compName) : null;
+        if (lp && lp.stage) bump(lp.stage);
+        else bump(joObj.processStage);
+        return maxIdx;
+      };
+      const initMinIdx = getMinStageIdxForJo(selected);
+      const rawCurProc = getManualDailyProcess(dt, selected.id) || selected.processStage || 'Closing';
+      const curProc = (PROCESS_STAGES.indexOf(rawCurProc) >= initMinIdx) ? rawCurProc : PROCESS_STAGES[initMinIdx];
 
       const normPic = p => (typeof normalizePicName === 'function' ? normalizePicName(p) : String(p || '').trim());
       const picList = Array.from(new Set(
@@ -5472,7 +5605,7 @@
             <div id="calGlobalStageWrap">
               <label class="block text-xs font-medium text-slate-600 mb-1">Proses di Tanggal Tersebut</label>
               <select id="calStageSel" name="processStage" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">
-                ${PROCESS_STAGES.map(ps => `<option value="${ps}" ${curProc === ps ? 'selected' : ''}>${ps}</option>`).join('')}
+                ${PROCESS_STAGES.slice(initMinIdx).map(ps => `<option value="${ps}" ${curProc === ps ? 'selected' : ''}>${ps}</option>`).join('')}
               </select>
             </div>
             <div id="calProdStageWrap" class="hidden rounded-xl border border-blue-200 bg-blue-50/60 p-2.5 space-y-2">
@@ -5539,6 +5672,19 @@
       const applyAllBtn = document.getElementById('btnCalApplyAllProd');
       const calDateEl = document.getElementById('calDateInp');
 
+      function refreshCalGlobalStageOptions() {
+        const stageSel = document.getElementById('calStageSel');
+        const curSel = document.getElementById('calJoSel');
+        if (!stageSel || !curSel) return;
+        const curJo = data.jobOrders.find(j => j.id === curSel.value);
+        const dtNow = (calDateEl && calDateEl.value) ? calDateEl.value : dt;
+        const minIdx = getMinStageIdxForJo(curJo);
+        const saved = curJo ? (getManualDailyProcess(dtNow, curJo.id) || curJo.processStage || '') : '';
+        const allowed = PROCESS_STAGES.slice(minIdx);
+        const pick = allowed.includes(saved) ? saved : allowed[0];
+        stageSel.innerHTML = allowed.map(ps => `<option value="${ps}" ${pick === ps ? 'selected' : ''}>${ps}</option>`).join('');
+      }
+
       function renderCalProdRows() {
         if (!prodListEl) return;
         const curSel = document.getElementById('calJoSel');
@@ -5549,11 +5695,14 @@
           prodListEl.innerHTML = `<p class="text-[11px] text-slate-500 text-center py-2">JO ini belum memiliki rincian produk terpisah. Gunakan mode <strong>Semua Produk</strong>.</p>`;
           return;
         }
-        const fallbackStage = document.getElementById('calStageSel')?.value || 'Briefing JO';
+        const fallbackStage = document.getElementById('calStageSel')?.value || 'Closing';
         prodListEl.innerHTML = comps.map((c, idx) => {
           const savedAtDate = getProductDailyProcess(dtNow, curJo.id, c.name);
           const latestSaved = getLatestProductProcess(curJo.id, c.name);
-          const pickStage = savedAtDate || (latestSaved ? latestSaved.stage : fallbackStage);
+          const minIdx = getMinStageIdxForProd(curJo, c.name);
+          const allowed = PROCESS_STAGES.slice(minIdx);
+          const rawPick = savedAtDate || (latestSaved ? latestSaved.stage : fallbackStage);
+          const pickStage = allowed.includes(rawPick) ? rawPick : allowed[0];
           return `
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2.5 rounded-lg bg-white border border-blue-200">
               <div class="min-w-0 flex-1">
@@ -5561,7 +5710,7 @@
                 ${savedAtDate ? `<p class="text-[10px] sm:text-[9px] text-emerald-700 font-semibold">Tersimpan tgl ini</p>` : (latestSaved ? `<p class="text-[10px] sm:text-[9px] text-slate-400">Terakhir: ${formatDateID(latestSaved.date)}</p>` : '')}
               </div>
               <select data-cal-prod-name="${escJoAttr(c.name)}" class="cal-prod-stage-sel w-full sm:w-auto sm:min-w-[165px] shrink-0 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold bg-white">
-                ${PROCESS_STAGES.map(ps => `<option value="${ps}" ${pickStage === ps ? 'selected' : ''}>${ps}</option>`).join('')}
+                ${allowed.map(ps => `<option value="${ps}" ${pickStage === ps ? 'selected' : ''}>${ps}</option>`).join('')}
               </select>
             </div>
           `;
@@ -5595,12 +5744,14 @@
           const sels = Array.from(document.querySelectorAll('.cal-prod-stage-sel'));
           if (!sels.length) return;
           const val = sels[0].value;
-          sels.forEach(s => { s.value = val; });
+          sels.forEach(s => {
+            if (Array.from(s.options).some(o => o.value === val)) s.value = val;
+          });
           showToast(`Semua produk disamakan ke: ${val}`);
         });
       }
-      if (calDateEl) calDateEl.addEventListener('change', () => { if (calInputMode === 'product') renderCalProdRows(); });
-      if (joWrap) joWrap.addEventListener('change', () => { if (calInputMode === 'product') renderCalProdRows(); });
+      if (calDateEl) calDateEl.addEventListener('change', () => { refreshCalGlobalStageOptions(); if (calInputMode === 'product') renderCalProdRows(); });
+      if (joWrap) joWrap.addEventListener('change', () => { refreshCalGlobalStageOptions(); if (calInputMode === 'product') renderCalProdRows(); });
 
       if (picSel) {
         picSel.addEventListener('change', () => {
@@ -5686,7 +5837,12 @@
       const normPic = p => (typeof normalizePicName === 'function' ? normalizePicName(p) : String(p || '').trim()) || 'Tanpa PIC';
       const activeJos = (data.jobOrders || []).filter(j => {
         const st = String(j.status || '').toLowerCase();
-        return !j.shipped && !st.includes('selesai') && !st.includes('terkirim');
+        if (j.shipped || st.includes('selesai') || st.includes('terkirim')) return false;
+        if (isJoEnteredWarehouse(j)) {
+          if (j.processStage !== 'Masuk Gudang') j.processStage = 'Masuk Gudang';
+          return false;
+        }
+        return true;
       });
       const picList = Array.from(new Set(activeJos.map(j => normPic(j.pic)))).sort((a, b) => a.localeCompare(b, 'id'));
       const editable = canEditCal();
@@ -6662,6 +6818,270 @@
       } catch (err) {
         return { ok: false, error: String(err) };
       }
+    }
+
+    function getKpiManualCollection(scope) {
+      if (scope === 'leader') {
+        if (!Array.isArray(data.kpiLeaderManualItems)) data.kpiLeaderManualItems = [];
+        return data.kpiLeaderManualItems;
+      }
+      if (scope === 'pic') {
+        if (!Array.isArray(data.kpiPicManualItems)) data.kpiPicManualItems = [];
+        return data.kpiPicManualItems;
+      }
+      if (!Array.isArray(data.kpiPcManualItems)) data.kpiPcManualItems = [];
+      return data.kpiPcManualItems;
+    }
+
+    function refreshKpiManualView(scope) {
+      if (scope === 'leader' && typeof renderKpiLeaderDashboard === 'function') return renderKpiLeaderDashboard();
+      if (scope === 'pic' && typeof renderKpiPicDashboard === 'function') return renderKpiPicDashboard();
+      if (typeof renderKpiPcDashboard === 'function') return renderKpiPcDashboard();
+    }
+
+    function readFileAsBase64Raw(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          const idx = dataUrl.indexOf(',');
+          resolve(idx !== -1 ? dataUrl.slice(idx + 1) : dataUrl);
+        };
+        reader.onerror = () => reject(reader.error || new Error('Gagal membaca file'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadKpiReportToGDrive(file, meta = {}) {
+      if (!GDRIVE_NOTA_API_URL) return { ok: false, error: 'URL Google Drive belum diatur' };
+      const base64 = await readFileAsBase64Raw(file);
+      if (!base64) return { ok: false, error: 'Isi file kosong' };
+
+      const origName = String(file.name || 'laporan').trim();
+      const dotIdx = origName.lastIndexOf('.');
+      const ext = dotIdx > 0 ? origName.slice(dotIdx + 1).toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin' : 'bin';
+      const baseSlug = (dotIdx > 0 ? origName.slice(0, dotIdx) : origName)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 32) || 'laporan';
+
+      const ym = `${meta.year || new Date().getFullYear()}-${String((Number(meta.month) || 0) + 1).padStart(2, '0')}`;
+      const scopeSlug = String(meta.scopeLabel || 'kpi')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 24) || 'kpi';
+      const kindSlug = meta.type === 'execution_game' ? 'okr' : 'culture-fit';
+      const fileName = `${ym}_${scopeSlug}_${kindSlug}_${baseSlug}.${ext}`;
+
+      const res = await fetch(GDRIVE_NOTA_API_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'upload',
+          base64,
+          mimeType: file.type || 'application/octet-stream',
+          fileName,
+          month: ym,
+          category: 'laporan-kpi'
+        })
+      });
+
+      const rawText = await res.text();
+      let json = null;
+      try { json = JSON.parse(rawText); } catch (e) {}
+      if (!json) {
+        const isHtml = rawText.trim().startsWith('<');
+        return {
+          ok: false,
+          error: isHtml
+            ? 'Respons HTML (pastikan Deploy Web App Drive: Execute as = Saya & Akses = Siapa saja)'
+            : `HTTP ${res.status}: ${rawText.slice(0, 80)}`
+        };
+      }
+      if (!json.ok) {
+        return { ok: false, error: json.error || 'Upload ke Google Drive gagal' };
+      }
+      return {
+        ...json,
+        fileName: json.fileName || fileName,
+        originalName: origName,
+        mimeType: file.type || 'application/octet-stream',
+        size: Number(file.size || 0)
+      };
+    }
+
+    function fmtKpiFileSize(bytes) {
+      const b = Number(bytes || 0);
+      if (!b) return '';
+      if (b < 1024) return `${b} B`;
+      if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+      return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    function renderKpiReportCell(scope, it) {
+      const rf = it && it.reportFile && (it.reportFile.url || it.reportFile.fileId) ? it.reportFile : null;
+      const canUpload = currentRole !== 'Owner';
+      if (rf) {
+        const shortName = String(rf.originalName || rf.fileName || 'Laporan').slice(0, 18) + (String(rf.originalName || rf.fileName || '').length > 18 ? '…' : '');
+        const safeUrl = rf.url ? escJoAttr(rf.url) : '#';
+        return `
+          <div class="inline-flex flex-col items-center gap-1">
+            ${rf.url
+              ? `<a href="${safeUrl}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition" title="${escJoAttr(rf.originalName || rf.fileName || 'Buka laporan di Google Drive')}">
+                  <span>📄</span><span>${escJoAttr(shortName)}</span>
+                </a>`
+              : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Tersimpan</span>`
+            }
+            <button type="button" onclick="openKpiReportUploadModal('${scope}', '${it.id}')" class="text-[9px] font-semibold text-blue-700 hover:underline">${canUpload ? 'Ganti / Kelola' : 'Detail'}</button>
+          </div>
+        `;
+      }
+      if (!canUpload) {
+        return `<span class="text-[10px] text-slate-400 italic">Belum ada</span>`;
+      }
+      return `
+        <button type="button" onclick="openKpiReportUploadModal('${scope}', '${it.id}')" class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 transition">
+          <span>↑</span><span>Unggah</span>
+        </button>
+      `;
+    }
+
+    function openKpiReportUploadModal(scope, itemId) {
+      const list = getKpiManualCollection(scope);
+      const it = list.find(x => x.id === itemId);
+      if (!it) return showToast('Data target / indikator tidak ditemukan');
+      const isExec = it.type === 'execution_game';
+      const scopeLabel = scope === 'leader' ? 'KPI Leader' : (scope === 'pic' ? `KPI PIC ${it.pic || ''}` : 'KPI PC');
+      const labelText = it.targetText || it.activity || '-';
+      const rf = it.reportFile && (it.reportFile.url || it.reportFile.fileId) ? it.reportFile : null;
+      const canUpload = currentRole !== 'Owner';
+      const canDelete = canEditKpi();
+
+      openModal(`Laporan ${isExec ? 'OKR / Execution Game' : 'Culture Fit'} — ${scopeLabel}`, `
+        <div class="space-y-3">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+            <p class="text-[10px] font-bold uppercase text-slate-500">${MONTHS_ID[Number(it.month)] || '-'} ${it.year} • ${escJoAttr(scopeLabel)}</p>
+            <p class="font-semibold text-slate-900 mt-0.5">${escJoAttr(labelText)}</p>
+          </div>
+
+          ${rf ? `
+            <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="min-w-0">
+                <p class="text-[10px] font-bold uppercase text-emerald-700">Terbackup di Google Drive</p>
+                <p class="font-semibold text-slate-900 truncate">${escJoAttr(rf.originalName || rf.fileName || 'Laporan')}</p>
+                <p class="text-[10px] text-slate-500 mt-0.5">
+                  ${rf.size ? fmtKpiFileSize(rf.size) + ' • ' : ''}${rf.uploadedAt ? new Date(rf.uploadedAt).toLocaleString('id-ID') : ''}${rf.uploadedBy ? ' • oleh ' + escJoAttr(rf.uploadedBy) : ''}
+                </p>
+              </div>
+              <div class="flex items-center gap-1.5">
+                ${rf.url ? `<a href="${escJoAttr(rf.url)}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition">Buka di Drive ↗</a>` : ''}
+                ${canDelete ? `<button type="button" onclick="handleDeleteKpiReport('${scope}', '${it.id}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition">Hapus</button>` : ''}
+              </div>
+            </div>
+          ` : `
+            <div class="p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center text-[11px] text-slate-500">
+              Belum ada laporan yang diunggah untuk item ini.
+            </div>
+          `}
+
+          ${canUpload ? `
+            <form id="formKpiReportUpload" class="space-y-3 pt-1">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">${rf ? 'Ganti File Laporan' : 'Pilih File Laporan Pencapaian'} (maks. 15 MB)</label>
+                <input id="kpiReportFileInput" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.csv,.txt" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-xs bg-white file:mr-3 file:py-1.5 file:px-3 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-800 hover:file:bg-blue-100" />
+                <p class="text-[10px] text-slate-400 mt-1">Mendukung PDF, Word, Excel, PowerPoint, dan gambar. File otomatis terbackup ke folder Google Drive sesuai bulan.</p>
+              </div>
+              <div id="kpiReportUploadStatus" class="hidden text-[11px] font-semibold px-3 py-2 rounded-lg bg-blue-50 text-blue-800 border border-blue-200"></div>
+              <div class="flex items-center justify-center w-full gap-2 pt-1">
+                <button type="button" onclick="closeModal()" class="flex-1 text-center px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Tutup</button>
+                <button id="btnKpiReportSubmit" type="submit" class="flex-1 text-center px-4 py-2 text-xs font-bold text-white bg-blue-900 hover:bg-blue-800 rounded-lg">${rf ? 'Upload & Ganti di Drive' : 'Upload ke Google Drive'}</button>
+              </div>
+            </form>
+          ` : `
+            <div class="flex justify-end pt-1">
+              <button type="button" onclick="closeModal()" class="px-4 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg">Tutup</button>
+            </div>
+          `}
+        </div>
+      `);
+
+      const form = document.getElementById('formKpiReportUpload');
+      if (form) {
+        form.addEventListener('submit', async e => {
+          e.preventDefault();
+          const input = document.getElementById('kpiReportFileInput');
+          const statusEl = document.getElementById('kpiReportUploadStatus');
+          const btn = document.getElementById('btnKpiReportSubmit');
+          const file = input && input.files ? input.files[0] : null;
+          if (!file) return showToast('Pilih file laporan terlebih dahulu');
+          if (file.size > 15 * 1024 * 1024) return showToast('Ukuran file maksimal 15 MB');
+
+          if (btn) { btn.disabled = true; btn.textContent = 'Mengunggah ke Drive...'; }
+          if (statusEl) {
+            statusEl.className = 'text-[11px] font-semibold px-3 py-2 rounded-lg bg-blue-50 text-blue-800 border border-blue-200';
+            statusEl.textContent = `Sedang mengunggah "${file.name}" ke Google Drive...`;
+          }
+
+          try {
+            const oldFileId = it.reportFile && it.reportFile.fileId ? it.reportFile.fileId : '';
+            const up = await uploadKpiReportToGDrive(file, {
+              year: it.year,
+              month: it.month,
+              type: it.type,
+              scopeLabel
+            });
+            if (!up.ok) {
+              if (statusEl) {
+                statusEl.className = 'text-[11px] font-semibold px-3 py-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-200';
+                statusEl.textContent = `Gagal upload: ${up.error || 'Terjadi kesalahan'}`;
+              }
+              if (btn) { btn.disabled = false; btn.textContent = rf ? 'Upload & Ganti di Drive' : 'Upload ke Google Drive'; }
+              return;
+            }
+            if (oldFileId && oldFileId !== up.fileId) {
+              deleteNotaFromGDrive(oldFileId).catch(() => {});
+            }
+            it.reportFile = {
+              fileId: up.fileId || '',
+              url: up.url || up.viewUrl || '',
+              fileName: up.fileName || file.name,
+              originalName: up.originalName || file.name,
+              mimeType: up.mimeType || file.type || '',
+              size: Number(file.size || 0),
+              uploadedAt: new Date().toISOString(),
+              uploadedBy: currentRole
+            };
+            saveData();
+            refreshKpiManualView(scope);
+            closeModal();
+            showToast('Laporan berhasil diunggah & terbackup di Google Drive');
+          } catch (err) {
+            if (statusEl) {
+              statusEl.className = 'text-[11px] font-semibold px-3 py-2 rounded-lg bg-rose-50 text-rose-700 border border-rose-200';
+              statusEl.textContent = `Error: ${err && err.message ? err.message : String(err)}`;
+            }
+            if (btn) { btn.disabled = false; btn.textContent = rf ? 'Upload & Ganti di Drive' : 'Upload ke Google Drive'; }
+          }
+        });
+      }
+    }
+
+    async function handleDeleteKpiReport(scope, itemId) {
+      if (!canEditKpi()) return showNoAccessPopup('Hanya <strong>Admin &amp; HR</strong> yang dapat menghapus laporan KPI.');
+      const list = getKpiManualCollection(scope);
+      const it = list.find(x => x.id === itemId);
+      if (!it || !it.reportFile) return;
+      if (!confirm('Hapus laporan ini dari item KPI dan Google Drive?')) return;
+      const fid = it.reportFile.fileId;
+      delete it.reportFile;
+      saveData();
+      if (fid) deleteNotaFromGDrive(fid).catch(() => {});
+      refreshKpiManualView(scope);
+      closeModal();
+      showToast('Laporan berhasil dihapus');
     }
 
     function openShopNotaModal(shopId) {
@@ -8408,7 +8828,7 @@
         const el = document.getElementById(targetId);
         if (!el) return;
         if (!list.length) {
-          el.innerHTML = `<tr><td colspan="4" class="px-3 py-6 text-center text-slate-400">${emptyTxt}</td></tr>`;
+          el.innerHTML = `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">${emptyTxt}</td></tr>`;
           return;
         }
         el.innerHTML = list.map(it => {
@@ -8425,6 +8845,7 @@
               </td>
               <td class="px-3 py-2 text-[11px] text-slate-700 leading-snug">${it.achievement ? escJoAttr(it.achievement) : '<span class="text-slate-400 italic">Belum diinput</span>'}${it.note ? `<p class="text-[10px] text-slate-400 italic mt-0.5">${escJoAttr(it.note)}</p>` : ''}</td>
               <td class="px-3 py-2 text-center whitespace-nowrap">${scBadge}</td>
+              <td class="px-3 py-2 text-center whitespace-nowrap">${renderKpiReportCell('pc', it)}</td>
               <td class="px-3 py-2 text-right whitespace-nowrap">
                 ${canEditKpi() ? `<div class="inline-flex items-center gap-1">
                   <button type="button" onclick="openKpiPcScoreModal('${it.id}')" class="px-2 py-1 rounded text-[10px] font-bold text-white bg-${accent}-600 hover:bg-${accent}-700 transition">${hasScore ? 'Ubah Nilai' : 'Input Pencapaian'}</button>
@@ -10342,7 +10763,7 @@
         const el = document.getElementById(elId);
         if (!el) return;
         if (!list.length) {
-          el.innerHTML = `<tr><td colspan="4" class="px-3 py-6 text-center text-slate-400">${emptyTxt}</td></tr>`;
+          el.innerHTML = `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">${emptyTxt}</td></tr>`;
           return;
         }
         el.innerHTML = list.map(it => {
@@ -10359,6 +10780,7 @@
               </td>
               <td class="px-3 py-2 text-[11px] text-slate-700 leading-snug">${it.achievement ? escJoAttr(it.achievement) : '<span class="text-slate-400 italic">Belum diinput</span>'}${it.note ? `<p class="text-[10px] text-slate-400 italic mt-0.5">${escJoAttr(it.note)}</p>` : ''}</td>
               <td class="px-3 py-2 text-center whitespace-nowrap">${scBadge}</td>
+              <td class="px-3 py-2 text-center whitespace-nowrap">${renderKpiReportCell('leader', it)}</td>
               <td class="px-3 py-2 text-right whitespace-nowrap">
                 ${canEditKpi() ? `<div class="inline-flex items-center gap-1">
                   <button type="button" onclick="openKpiLeaderScoreModal('${it.id}')" class="px-2 py-1 rounded text-[10px] font-bold text-white bg-${accent}-600 hover:bg-${accent}-700 transition">${hasSc ? 'Ubah Nilai' : 'Input Pencapaian'}</button>
@@ -10933,7 +11355,7 @@
         const el = document.getElementById(elId);
         if (!el) return;
         if (!list.length) {
-          el.innerHTML = `<tr><td colspan="4" class="px-3 py-6 text-center text-slate-400">${emptyTxt}</td></tr>`;
+          el.innerHTML = `<tr><td colspan="5" class="px-3 py-6 text-center text-slate-400">${emptyTxt}</td></tr>`;
           return;
         }
         el.innerHTML = list.map(it => {
@@ -10950,6 +11372,7 @@
               </td>
               <td class="px-3 py-2 text-[11px] text-slate-700 leading-snug">${it.achievement ? escJoAttr(it.achievement) : '<span class="text-slate-400 italic">Belum diinput</span>'}${it.note ? `<p class="text-[10px] text-slate-400 italic mt-0.5">${escJoAttr(it.note)}</p>` : ''}</td>
               <td class="px-3 py-2 text-center whitespace-nowrap">${scBadge}</td>
+              <td class="px-3 py-2 text-center whitespace-nowrap">${renderKpiReportCell('pic', it)}</td>
               <td class="px-3 py-2 text-right whitespace-nowrap">
                 ${canEditKpi() ? `<div class="inline-flex items-center gap-1">
                   <button type="button" onclick="openKpiPicScoreModal('${it.id}')" class="px-2 py-1 rounded text-[10px] font-bold text-white bg-${accent}-600 hover:bg-${accent}-700 transition">${hasSc ? 'Ubah Nilai' : 'Input Pencapaian'}</button>
@@ -11498,6 +11921,22 @@
             timestamp: new Date().toISOString()
           });
           data.jobOrders = data.jobOrders.filter(j => j.id !== joId);
+          if (Array.isArray(data.fgLogs)) data.fgLogs = data.fgLogs.filter(l => l && l.joId !== joId);
+          if (Array.isArray(data.qcLogs)) data.qcLogs = data.qcLogs.filter(l => l && l.joId !== joId);
+          if (Array.isArray(data.bordirLogs)) data.bordirLogs = data.bordirLogs.filter(l => l && l.joId !== joId);
+          if (Array.isArray(data.hppLogs)) data.hppLogs = data.hppLogs.filter(l => l && l.joId !== joId);
+          if (Array.isArray(data.slipGajiLogs)) data.slipGajiLogs = data.slipGajiLogs.filter(l => l && l.joId !== joId);
+          if (data.dailyProcesses && typeof data.dailyProcesses === 'object') {
+            Object.keys(data.dailyProcesses).forEach(k => {
+              if (k.endsWith(`|${joId}`) || k.endsWith(`__${joId}`)) delete data.dailyProcesses[k];
+            });
+          }
+          if (data.dailyProductProcesses && typeof data.dailyProductProcesses === 'object') {
+            Object.keys(data.dailyProductProcesses).forEach(k => {
+              const parts = k.split('|');
+              if ((parts.length >= 3 && parts[1] === joId) || k.includes(`__${joId}__`)) delete data.dailyProductProcesses[k];
+            });
+          }
           saveData(); renderCurrentTab(); showToast(`Job Order ${joId} dihapus & dicatat di riwayat`);
         });
       }
@@ -13549,7 +13988,288 @@
         e.preventDefault();
       }
     });
-  </script>
+  
+    // === IN-APP ROLE NOTIFICATIONS ===
+    function getRoleNotifications(roleInput) {
+      const role = roleInput || currentRole || 'Owner';
+      const now = new Date();
+      const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      const curYear = now.getFullYear();
+      const curMonth = now.getMonth() + 1;
+      const monthNamesId = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+      const curMonthLabel = `${monthNamesId[curMonth - 1]} ${curYear}`;
+      const activeJos = (data.jobOrders || []).filter(j => !j.shipped);
+      const items = [];
+
+      const checkKpiManual = (arr, itemType, label, tabKey, roleTag, color) => {
+        const list = (Array.isArray(arr) ? arr : []).filter(it => it && it.type === itemType && Number(it.year) === curYear && Number(it.month) === curMonth);
+        const scored = list.filter(it => it.score !== null && it.score !== undefined && it.score !== '' && !isNaN(Number(it.score)));
+        if (list.length === 0) {
+          items.push({
+            role: roleTag,
+            tone: color,
+            title: `Belum ada ${label} (${curMonthLabel})`,
+            desc: `Tambahkan target/indikator ${label} bulan ini agar KPI terhitung lengkap.`,
+            count: 1,
+            actionLabel: 'Buka Menu',
+            action: `closeModal(); switchTab('${tabKey}');`
+          });
+        } else if (scored.length < list.length) {
+          const pending = list.length - scored.length;
+          items.push({
+            role: roleTag,
+            tone: color,
+            title: `${pending} ${label} belum dinilai (${curMonthLabel})`,
+            desc: `Baru ${scored.length}/${list.length} item yang sudah memiliki nilai.`,
+            count: pending,
+            actionLabel: 'Isi Nilai',
+            action: `closeModal(); switchTab('${tabKey}');`
+          });
+        }
+      };
+
+      const addGudangNotifs = () => {
+        const fgActive = activeJos.filter(j => hasJoEnteredSewing(j));
+        const needIn = fgActive.filter(j => (Number(j.qty) || 0) > (Number(j.qcPass) || 0));
+        if (needIn.length) {
+          items.push({
+            role: 'Gudang Kotabi',
+            tone: 'sky',
+            title: `${needIn.length} JO belum penuh masuk gudang`,
+            desc: 'Ada JO aktif yang masih memiliki kekurangan qty Lolos QC.',
+            count: needIn.length,
+            actionLabel: 'Input Gudang',
+            action: "closeModal(); switchTab('gudangbarang');"
+          });
+        }
+        const needFinish = fgActive.filter(j => (Number(j.fgUnfinished) || 0) > 0);
+        if (needFinish.length) {
+          items.push({
+            role: 'Gudang Kotabi',
+            tone: 'amber',
+            title: `${needFinish.length} JO ada barang Belum Finishing`,
+            desc: 'Cek dan pindahkan ke Siap Kirim jika sudah selesai finishing.',
+            count: needFinish.length,
+            actionLabel: 'Buka Gudang',
+            action: "closeModal(); switchTab('gudangbarang');"
+          });
+        }
+        const needShip = fgActive.filter(j => (Number(j.fgReady) || 0) > 0);
+        if (needShip.length) {
+          items.push({
+            role: 'Gudang Kotabi',
+            tone: 'emerald',
+            title: `${needShip.length} JO ada barang Siap Kirim`,
+            desc: 'Validasi pengiriman jika barang sudah dikirim ke klien.',
+            count: needShip.length,
+            actionLabel: 'Validasi Kirim',
+            action: "closeModal(); switchTab('gudangbarang');"
+          });
+        }
+      };
+
+      const addPicNotifs = () => {
+        const dailyGlobal = (data.dailyProcesses && typeof data.dailyProcesses === 'object') ? data.dailyProcesses : {};
+        const dailyProd = (data.dailyProductProcesses && typeof data.dailyProductProcesses === 'object') ? data.dailyProductProcesses : {};
+        const prodUpdatedToday = new Set();
+        Object.keys(dailyProd).forEach(k => {
+          if (k.startsWith(todayStr + '|')) {
+            const parts = k.split('|');
+            if (parts[1]) prodUpdatedToday.add(parts[1]);
+          }
+        });
+        const needCalToday = activeJos.filter(j => !isJoEnteredWarehouse(j) && !dailyGlobal[`${todayStr}|${j.id}`] && !prodUpdatedToday.has(j.id));
+        if (needCalToday.length) {
+          items.push({
+            role: 'PIC Produksi',
+            tone: 'blue',
+            title: `${needCalToday.length} JO belum update Kalender hari ini`,
+            desc: `Perbarui progres proses harian tanggal ${todayStr}.`,
+            count: needCalToday.length,
+            actionLabel: 'Buka Kalender',
+            action: "closeModal(); switchTab('kalender');"
+          });
+        }
+        const shops = Array.isArray(data.shoppingRequests) ? data.shoppingRequests : [];
+        const needShopDone = shops.filter(s => s && !s.bought && s.status !== 'Tolak');
+        if (needShopDone.length) {
+          items.push({
+            role: 'PIC Produksi',
+            tone: 'amber',
+            title: `${needShopDone.length} pengajuan belanja belum dibelanjakan`,
+            desc: 'Update status terbeli & unggah foto nota pada menu PC.',
+            count: needShopDone.length,
+            actionLabel: 'Buka PC',
+            action: "closeModal(); switchTab('control');"
+          });
+        }
+        const bordirActive = (Array.isArray(data.bordirLogs) ? data.bordirLogs : []).filter(b => b && !b.finishDate);
+        if (bordirActive.length) {
+          items.push({
+            role: 'PIC Produksi',
+            tone: 'indigo',
+            title: `${bordirActive.length} data bordir masih berjalan`,
+            desc: 'Segera isi tanggal selesai jika bordir sudah beres.',
+            count: bordirActive.length,
+            actionLabel: 'Cek Bordir',
+            action: "closeModal(); switchTab('control');"
+          });
+        }
+      };
+
+      const addAdminNotifs = () => {
+        const shops = Array.isArray(data.shoppingRequests) ? data.shoppingRequests : [];
+        const needValShop = shops.filter(s => {
+          if (!s) return false;
+          const st = (s.status === 'Disetujui' || s.status === 'Sudah Dibelanjakan') ? 'ACC' : (s.status || 'Diajukan');
+          return st !== 'ACC' && st !== 'Tolak';
+        });
+        if (needValShop.length) {
+          items.push({
+            role: 'Admin',
+            tone: 'rose',
+            title: `${needValShop.length} pengajuan belanja menunggu validasi`,
+            desc: 'Validasi ACC / Tolak pada menu PC — Belanja Harian.',
+            count: needValShop.length,
+            actionLabel: 'Validasi',
+            action: "closeModal(); switchTab('control');"
+          });
+        }
+        const bordirPending = (Array.isArray(data.bordirLogs) ? data.bordirLogs : []).filter(b => b && (b.validationStatus || 'Menunggu') === 'Menunggu');
+        if (bordirPending.length) {
+          items.push({
+            role: 'Admin',
+            tone: 'amber',
+            title: `${bordirPending.length} data bordir menunggu validasi Admin`,
+            desc: 'Periksa kesesuaian qty & status pada menu Monitoring Bordir.',
+            count: bordirPending.length,
+            actionLabel: 'Cek Bordir',
+            action: "closeModal(); switchTab('control');"
+          });
+        }
+        if (typeof getHppQueueItems === 'function') {
+          const hppQ = getHppQueueItems();
+          if (hppQ.length) {
+            items.push({
+              role: 'Admin',
+              tone: 'blue',
+              title: `${hppQ.length} JO belum lengkap HPP-nya`,
+              desc: 'Lengkapi HPP produksi agar laporan laba/biaya akurat.',
+              count: hppQ.length,
+              actionLabel: currentRole === 'Admin' ? 'Isi HPP' : 'Lihat HPP',
+              action: currentRole === 'Admin' ? 'closeModal(); openHppQueueModal();' : "closeModal(); switchTab('hpp');"
+            });
+          }
+        }
+        checkKpiManual(data.kpiLeaderManualItems, 'execution_game', 'OKR KPI Leader', 'kpileader', 'Admin', 'indigo');
+        checkKpiManual(data.kpiPicManualItems, 'execution_game', 'OKR KPI PIC', 'kpipic', 'Admin', 'indigo');
+        checkKpiManual(data.kpiPcManualItems, 'execution_game', 'OKR KPI PC', 'kpipc', 'Admin', 'indigo');
+      };
+
+      const addHrNotifs = () => {
+        checkKpiManual(data.kpiLeaderManualItems, 'culture_fit', 'Culture Fit KPI Leader', 'kpileader', 'HR', 'violet');
+        checkKpiManual(data.kpiPicManualItems, 'culture_fit', 'Culture Fit KPI PIC', 'kpipic', 'HR', 'violet');
+        checkKpiManual(data.kpiPcManualItems, 'culture_fit', 'Culture Fit KPI PC', 'kpipc', 'HR', 'violet');
+      };
+
+      const addSalesNotifs = () => {
+        const soonDate = new Date(now.getTime() + 3 * 86400000);
+        const soonStr = `${soonDate.getFullYear()}-${String(soonDate.getMonth() + 1).padStart(2, '0')}-${String(soonDate.getDate()).padStart(2, '0')}`;
+        const dueSoon = activeJos.filter(j => {
+          const dl = String(j.deadlineDelivery || j.deadline || '');
+          return dl && dl <= soonStr;
+        });
+        if (dueSoon.length) {
+          items.push({
+            role: 'Sales',
+            tone: 'rose',
+            title: `${dueSoon.length} JO mendekati / lewat deadline kirim`,
+            desc: 'Pantau progres JO berjalan dan koordinasi dengan PIC.',
+            count: dueSoon.length,
+            actionLabel: 'Lihat JO Berjalan',
+            action: "closeModal(); switchTab('berjalan');"
+          });
+        }
+      };
+
+      if (role === 'Gudang Kotabi') addGudangNotifs();
+      else if (role === 'PIC Produksi') addPicNotifs();
+      else if (role === 'Admin') addAdminNotifs();
+      else if (role === 'HR') addHrNotifs();
+      else if (role === 'Sales') addSalesNotifs();
+      else if (role === 'Owner') {
+        addAdminNotifs();
+        addHrNotifs();
+        addPicNotifs();
+        addGudangNotifs();
+      }
+      return items;
+    }
+
+    function updateRoleNotifBadge() {
+      const badge = document.getElementById('roleNotifBadge');
+      if (!badge) return;
+      const list = getRoleNotifications(currentRole);
+      const total = list.length;
+      if (total > 0) {
+        badge.textContent = total > 99 ? '99+' : String(total);
+        badge.classList.remove('hidden');
+      } else {
+        badge.textContent = '0';
+        badge.classList.add('hidden');
+      }
+    }
+
+    function openRoleNotifModal() {
+      const list = getRoleNotifications(currentRole);
+      const toneMap = {
+        sky: 'bg-sky-50 border-sky-200 text-sky-900',
+        blue: 'bg-blue-50 border-blue-200 text-blue-900',
+        indigo: 'bg-indigo-50 border-indigo-200 text-indigo-900',
+        violet: 'bg-violet-50 border-violet-200 text-violet-900',
+        emerald: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+        amber: 'bg-amber-50 border-amber-200 text-amber-900',
+        rose: 'bg-rose-50 border-rose-200 text-rose-900'
+      };
+      const btnMap = {
+        sky: 'bg-sky-700 hover:bg-sky-800',
+        blue: 'bg-blue-800 hover:bg-blue-900',
+        indigo: 'bg-indigo-700 hover:bg-indigo-800',
+        violet: 'bg-violet-700 hover:bg-violet-800',
+        emerald: 'bg-emerald-700 hover:bg-emerald-800',
+        amber: 'bg-amber-600 hover:bg-amber-700',
+        rose: 'bg-rose-600 hover:bg-rose-700'
+      };
+      const safe = s => String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      const body = !list.length
+        ? `<div class="py-8 text-center space-y-2">
+             <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto"><i data-lucide="check-circle-2" class="w-6 h-6"></i></div>
+             <p class="text-sm font-bold text-slate-900">Semua tugas ${safe(currentRole)} sudah beres!</p>
+             <p class="text-xs text-slate-500">Tidak ada input atau validasi yang tertunda saat ini.</p>
+           </div>`
+        : `<div class="space-y-2.5 max-h-[60vh] overflow-y-auto overscroll-contain pr-0.5">
+             <p class="text-xs text-slate-600">Terdapat <strong>${list.length} pengingat</strong> untuk peran <strong>${safe(currentRole)}</strong>. Klik tombol aksi untuk langsung membuka menu terkait.</p>
+             ${list.map(it => {
+               const tCls = toneMap[it.tone] || toneMap.blue;
+               const bCls = btnMap[it.tone] || btnMap.blue;
+               return `<div class="p-3 rounded-xl border ${tCls} flex items-start justify-between gap-3">
+                 <div class="min-w-0">
+                   <div class="flex flex-wrap items-center gap-1.5">
+                     <span class="px-1.5 py-0.5 rounded bg-white/80 text-[10px] font-bold border border-black/10">${safe(it.role)}</span>
+                     <p class="text-xs sm:text-sm font-bold">${safe(it.title)}</p>
+                   </div>
+                   <p class="text-[11px] opacity-85 mt-1">${safe(it.desc)}</p>
+                 </div>
+                 <button type="button" onclick="${it.action}" class="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-bold text-white ${bCls} transition whitespace-nowrap">${safe(it.actionLabel)}</button>
+               </div>`;
+             }).join('')}
+           </div>`;
+      openModal(`Notifikasi Tugas — ${safe(currentRole)}`, body);
+      if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+    }
+    // === END IN-APP ROLE NOTIFICATIONS ===
+
+</script>
   <!-- Overlay jika sesi di-kick oleh Admin -->
   <div id="kickedOverlay" class="fixed inset-0 z-[9999] hidden bg-slate-950/95 backdrop-blur-sm flex items-center justify-center p-6">
     <div class="bg-white max-w-sm w-full rounded-2xl shadow-2xl p-6 text-center space-y-4">
