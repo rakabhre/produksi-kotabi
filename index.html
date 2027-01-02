@@ -386,9 +386,16 @@
       <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
         <div class="relative flex-1 max-w-md">
           <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
-          <input id="joSearch" type="text" placeholder="Cari Kode JO, Sales, Mitra, PIC, atau Klien..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900" />
+          <input id="joSearch" type="text" placeholder="Cari Kode JO, Unit, Sales, Mitra, PIC, atau Klien..." class="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900" />
         </div>
         <div class="flex flex-wrap gap-2">
+          <select id="joUnitFilter" aria-label="Filter Unit JO" class="px-3 py-2 text-sm font-semibold border border-indigo-200 rounded-lg bg-indigo-50 text-indigo-900 cursor-pointer">
+            <option value="all">Semua Unit</option>
+            <option value="PT. ADU">PT. ADU</option>
+            <option value="PT. ANDALAN">PT. ANDALAN</option>
+            <option value="PT. KIB">PT. KIB</option>
+            <option value="DRAZ">DRAZ</option>
+          </select>
           <select id="joMonthFilter" class="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"></select>
           <select id="joYearFilter" aria-label="Pilih Tahun JO" class="px-3 py-2 text-sm font-semibold border border-blue-200 rounded-lg bg-blue-50 text-blue-900 cursor-pointer"></select>
         </div>
@@ -400,6 +407,7 @@
             <thead>
               <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 whitespace-nowrap">
                 <th class="py-3 px-4">Kode JO &amp; Klien</th>
+                <th class="py-3 px-4">Unit</th>
                 <th class="py-3 px-4">Nama Sales</th>
                 <th class="py-3 px-4 text-right">Qty Order</th>
                 <th class="py-3 px-4">Mitra Pengerjaan</th>
@@ -450,6 +458,7 @@
             <thead>
               <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 whitespace-nowrap">
                 <th class="py-3 px-4">Kode JO &amp; Produk</th>
+                <th class="py-3 px-4">Unit</th>
                 <th class="py-3 px-4 text-right">Qty Order</th>
                 <th class="py-3 px-4 text-right">Total Lolos QC</th>
                 <th class="py-3 px-4 text-right">Siap Kirim</th>
@@ -676,6 +685,7 @@
               <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 whitespace-nowrap">
                 <th class="py-3 px-4">#</th>
                 <th class="py-3 px-4">Job Order</th>
+                <th class="py-3 px-4">Unit</th>
                 <th class="py-3 px-4 text-right">Qty</th>
                 <th class="py-3 px-4">Proses Berjalan (Kalender &amp; DB)</th>
                 <th class="py-3 px-4">Data Tanggal Target</th>
@@ -1647,6 +1657,7 @@
           <select id="keuOpsQueueFilter" onchange="renderKeuOps()" class="px-2.5 py-1.5 text-xs border border-indigo-200 rounded-lg bg-white font-medium text-indigo-900">
             <option value="pending">Belum Dikonfirmasi</option>
             <option value="acc">ACC / Terbeli (Belum Konfirmasi)</option>
+            <option value="excluded">Tidak Masuk Biaya Ops</option>
             <option value="all">Semua Pengajuan</option>
           </select>
         </div>
@@ -1660,7 +1671,7 @@
                 <th class="py-2.5 px-3">Status</th>
                 <th class="py-2.5 px-3">Terbeli</th>
                 <th class="py-2.5 px-3">Foto Nota</th>
-                <th class="py-2.5 px-3 text-right">Konfirmasi</th>
+                <th class="py-2.5 px-3 text-right">Validasi</th>
               </tr>
             </thead>
             <tbody id="keuOpsQueueBody" class="divide-y divide-slate-100 text-xs"></tbody>
@@ -2056,10 +2067,11 @@
         if (j && typeof j === 'object') {
           const cleanPic = j.pic !== undefined ? normalizePicName(j.pic) : j.pic;
           const cleanCat = normalizeJoCategory(j.joCategory);
+          const cleanUnit = j.joUnit ? normalizeJoUnit(j.joUnit) : '';
           const cleanAddr = j.shippingAddress !== undefined ? String(j.shippingAddress || '') : '';
           const cleanExp = j.shipExpedition !== undefined ? String(j.shipExpedition || '') : '';
-          if (cleanPic !== j.pic || cleanCat !== j.joCategory || cleanAddr !== j.shippingAddress || cleanExp !== j.shipExpedition) {
-            return { ...j, pic: cleanPic, joCategory: cleanCat, shippingAddress: cleanAddr, shipExpedition: cleanExp };
+          if (cleanPic !== j.pic || cleanCat !== j.joCategory || cleanUnit !== (j.joUnit || '') || cleanAddr !== j.shippingAddress || cleanExp !== j.shipExpedition) {
+            return { ...j, pic: cleanPic, joCategory: cleanCat, joUnit: cleanUnit, shippingAddress: cleanAddr, shipExpedition: cleanExp };
           }
         }
         return j;
@@ -3046,6 +3058,30 @@
     }
 
     const JO_CATEGORY_LIST = ['Standar', 'Medium', 'Urgent'];
+    const JO_UNIT_LIST = ['PT. ADU', 'PT. ANDALAN', 'PT. KIB', 'DRAZ'];
+    function normalizeJoUnit(u) {
+      const s = String(u || '').trim().toUpperCase();
+      if (!s) return '';
+      if (s === 'PT. ADU' || s === 'PT ADU' || s === 'ADU') return 'PT. ADU';
+      if (s === 'PT. ANDALAN' || s === 'PT ANDALAN' || s === 'ANDALAN') return 'PT. ANDALAN';
+      if (s === 'PT. KIB' || s === 'PT KIB' || s === 'KIB') return 'PT. KIB';
+      if (s === 'DRAZ' || s === 'DRAZZ') return 'DRAZ';
+      return String(u || '').trim();
+    }
+    function joUnitBadgeClass(u) {
+      const n = normalizeJoUnit(u);
+      if (n === 'PT. ADU') return 'bg-indigo-100 text-indigo-800 border border-indigo-300';
+      if (n === 'PT. ANDALAN') return 'bg-emerald-100 text-emerald-800 border border-emerald-300';
+      if (n === 'PT. KIB') return 'bg-amber-100 text-amber-800 border border-amber-300';
+      if (n === 'DRAZ') return 'bg-sky-100 text-sky-800 border border-sky-300';
+      return 'bg-slate-100 text-slate-600 border border-slate-300';
+    }
+    function renderJoUnitBadge(jo, extraClass = '') {
+      if (!jo) return '';
+      const u = normalizeJoUnit(jo.joUnit);
+      if (!u) return '';
+      return `<span class="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold rounded-full leading-none whitespace-nowrap ${joUnitBadgeClass(u)} ${extraClass}">${escJoAttr(u)}</span>`;
+    }
     const EXPEDITION_OPTIONS = [
       'JNE Cargo / JTR',
       'JNE Regular',
@@ -3083,10 +3119,12 @@
         .replace(/"/g, '&quot;');
     }
 
-    function renderJoCategoryBadge(jo, extraClass = '') {
+    function renderJoCategoryBadge(jo, extraClass = '', showUnit = true) {
       if (!jo) return '';
       const cat = normalizeJoCategory(jo.joCategory);
-      return `<span class="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold rounded-full leading-none whitespace-nowrap ${joCategoryBadgeClass(cat)} ${extraClass}">${cat}</span>`;
+      const unitHtml = showUnit ? renderJoUnitBadge(jo, extraClass) : '';
+      const catHtml = `<span class="inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold rounded-full leading-none whitespace-nowrap ${joCategoryBadgeClass(cat)} ${extraClass}">${cat}</span>`;
+      return unitHtml ? `${unitHtml} ${catHtml}` : catHtml;
     }
 
     function renderJoShipMetaHtml(jo, compact = true) {
@@ -3636,11 +3674,14 @@
     function renderJobOrderTable() {
       const q = (document.getElementById('joSearch').value || '').toLowerCase();
       const mFilter = document.getElementById('joMonthFilter').value;
+      const uFilter = document.getElementById('joUnitFilter')?.value || 'all';
 
       const filtered = data.jobOrders.filter(jo => {
         if (jo.shipped) return false;
+        if (uFilter !== 'all' && normalizeJoUnit(jo.joUnit) !== uFilter) return false;
         const matchQ = !q || jo.id.toLowerCase().includes(q) || jo.client.toLowerCase().includes(q) ||
           jo.sales.toLowerCase().includes(q) || jo.mitra.toLowerCase().includes(q) || jo.pic.toLowerCase().includes(q) ||
+          normalizeJoUnit(jo.joUnit).toLowerCase().includes(q) ||
           normalizeJoCategory(jo.joCategory).toLowerCase().includes(q) ||
           String(jo.shippingAddress || '').toLowerCase().includes(q) ||
           String(jo.shipExpedition || '').toLowerCase().includes(q);
@@ -3660,7 +3701,7 @@
       renderJoAuditLogs();
       const tbody = document.getElementById('joTableBody');
       if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="8" class="py-6 text-center text-slate-500">Belum ada Job Order. Klik "+ Tambah Job Order" untuk mulai mencatat.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-500">Belum ada Job Order. Klik "+ Tambah Job Order" untuk mulai mencatat.</td></tr>';
         return;
       }
 
@@ -3673,10 +3714,11 @@
         return `
           <tr class="hover:bg-slate-50">
             <td class="py-3 px-4">
-              <div class="inline-flex items-center gap-1.5 flex-wrap"><button type="button" data-jo-detail="${jo.id}" class="jo-detail-link font-bold text-blue-800 hover:text-blue-950 hover:underline text-left whitespace-nowrap">${jo.id}</button>${renderJoCategoryBadge(jo)}${getJoComponents(jo).length ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shrink-0 leading-none">${getJoComponents(jo).length} item</span>` : ''}</div>
+              <div class="inline-flex items-center gap-1.5 flex-wrap"><button type="button" data-jo-detail="${jo.id}" class="jo-detail-link font-bold text-blue-800 hover:text-blue-950 hover:underline text-left whitespace-nowrap">${jo.id}</button>${renderJoCategoryBadge(jo, '', false)}${getJoComponents(jo).length ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shrink-0 leading-none">${getJoComponents(jo).length} item</span>` : ''}</div>
               <p class="text-xs text-slate-600 font-medium">${jo.client}</p>
               ${renderJoShipMetaHtml(jo)}
             </td>
+            <td class="py-3 px-4 whitespace-nowrap">${normalizeJoUnit(jo.joUnit) ? renderJoUnitBadge(jo) : '<span class="text-[11px] text-slate-400">-</span>'}</td>
             <td class="py-3 px-4 font-medium text-slate-800">${jo.sales}</td>
             <td class="py-3 px-4 text-right font-bold text-slate-900">${Number(jo.qty).toLocaleString('id-ID')} pcs</td>
             <td class="py-3 px-4 text-slate-700">${jo.mitra}</td>
@@ -3869,7 +3911,14 @@
             <div><label class="block text-xs font-medium text-slate-600 mb-1">Mitra Pengerjaan</label><input name="mitra" required value="${jo ? escJoAttr(jo.mitra || '') : ''}" placeholder="Ketik nama mitra pengerjaan" class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
             <div><label class="block text-xs font-medium text-slate-600 mb-1">PIC Job Order</label><select name="pic" required class="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">${(() => { const cur = jo ? normalizePicName(jo.pic) : ''; const safe = s => String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); return `<option value="">— Pilih PIC —</option>` + PIC_JO_LIST.map(n => `<option value="${n}" ${cur === n ? 'selected' : ''}>${n}</option>`).join('') + (cur && !PIC_JO_LIST.includes(cur) ? `<option value="${safe(cur)}" selected>${safe(cur)} (Data Lama)</option>` : ''); })()}</select></div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">Unit <span class="text-rose-600 font-bold">*</span></label>
+              <select name="joUnit" required class="w-full px-2.5 py-2 border border-indigo-300 bg-indigo-50/40 rounded-lg text-sm font-bold text-slate-900">
+                <option value="">— Pilih Unit —</option>
+                ${JO_UNIT_LIST.map(u => `<option value="${u}" ${jo && normalizeJoUnit(jo.joUnit) === u ? 'selected' : ''}>${u}</option>`).join('')}
+              </select>
+            </div>
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">Tahap Proses</label>
               <select name="processStage" class="w-full px-2 py-2 border border-slate-200 rounded-lg text-sm bg-white">
@@ -4273,8 +4322,13 @@
         if ((!jo || finalJoId !== editId) && data.jobOrders.some(j => j.id === finalJoId)) {
           return showToast(`Kode JO ${finalJoId} sudah dipakai. Gunakan nomor lain.`);
         }
+        const joUnitVal = normalizeJoUnit(fd.get('joUnit'));
+        if (!joUnitVal) {
+          return showToast('Unit wajib dipilih (PT. ADU / PT. ANDALAN / PT. KIB / DRAZ)');
+        }
         const item = {
           id: finalJoId,
+          joUnit: joUnitVal,
           sales: fd.get('sales').trim(),
           client: fd.get('client').trim(),
           product: autoProduct,
@@ -4506,7 +4560,7 @@
 
       const tbody = document.getElementById('fgTableBody');
       if (activeFgJobs.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-500">Belum ada Job Order yang sudah masuk tahap Proses Jahit. JO akan otomatis muncul di sini setelah proses hariannya diinput Proses Jahit.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" class="py-6 text-center text-slate-500">Belum ada Job Order yang sudah masuk tahap Proses Jahit. JO akan otomatis muncul di sini setelah proses hariannya diinput Proses Jahit.</td></tr>';
       } else {
         tbody.innerHTML = activeFgJobs.map(j => {
           const qty = Number(j.qty) || 0;
@@ -4521,7 +4575,8 @@
           const rate = qcM.orderForRate > 0 ? ((qcM.passForRate / qcM.orderForRate) * 100).toFixed(1) : '0.0';
           return `
             <tr class="hover:bg-slate-50">
-              <td class="py-3 px-4"><div class="inline-flex items-center gap-1.5 flex-wrap"><button type="button" data-jo-detail="${j.id}" class="jo-detail-link font-bold text-blue-800 hover:text-blue-950 hover:underline text-left whitespace-nowrap">${j.id}</button>${renderJoCategoryBadge(j)}${getJoComponents(j).length ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shrink-0 leading-none">${getJoComponents(j).length} item</span>` : ''}</div><p class="text-xs text-slate-600 font-medium mt-0.5">${j.client}</p>${renderJoShipMetaHtml(j)}</td>
+              <td class="py-3 px-4"><div class="inline-flex items-center gap-1.5 flex-wrap"><button type="button" data-jo-detail="${j.id}" class="jo-detail-link font-bold text-blue-800 hover:text-blue-950 hover:underline text-left whitespace-nowrap">${j.id}</button>${renderJoCategoryBadge(j, '', false)}${getJoComponents(j).length ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap shrink-0 leading-none">${getJoComponents(j).length} item</span>` : ''}</div><p class="text-xs text-slate-600 font-medium mt-0.5">${j.client}</p>${renderJoShipMetaHtml(j)}</td>
+              <td class="py-3 px-4 whitespace-nowrap">${normalizeJoUnit(j.joUnit) ? renderJoUnitBadge(j) : '<span class="text-[11px] text-slate-400">-</span>'}</td>
               <td class="py-3 px-4 text-right font-semibold">${qty.toLocaleString('id-ID')} pcs</td>
               <td class="py-3 px-4 text-right font-bold text-emerald-700">${pass.toLocaleString('id-ID')} pcs</td>
               <td class="py-3 px-4 text-right">${canEditFg() ? `<button type="button" data-fg-ready-jo="${j.id}" class="fg-ready-quick-btn font-semibold text-emerald-700 hover:text-emerald-900 hover:underline" title="Klik untuk edit angka Siap Kirim">${ready.toLocaleString('id-ID')} pcs</button>` : `<span class="font-semibold text-emerald-700">${ready.toLocaleString('id-ID')} pcs</span>`}</td>
@@ -6991,12 +7046,13 @@
             <td class="py-3 px-4 align-top">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <button type="button" data-jo-detail="${j.id}" class="jo-detail-link font-bold text-blue-800 hover:underline text-left">${j.id}</button>
-                ${renderJoCategoryBadge(j)}
+                ${renderJoCategoryBadge(j, '', false)}
               </div>
               <p class="text-xs text-slate-700 font-medium">${j.client}</p>
               <p class="text-[10px] text-slate-400 mt-0.5">${j.pic ? `PIC: ${j.pic}` : ''}${j.pic && j.mitra ? ' • ' : ''}${j.mitra ? `Mitra: ${j.mitra}` : ''}</p>
               ${renderJoShipMetaHtml(j)}
             </td>
+            <td class="py-3 px-4 whitespace-nowrap align-top">${normalizeJoUnit(j.joUnit) ? renderJoUnitBadge(j) : '<span class="text-[11px] text-slate-400">-</span>'}</td>
             <td class="py-3 px-4 text-right font-bold text-slate-900 whitespace-nowrap align-top">${qtyOrd.toLocaleString('id-ID')} ${getJoUnit(j)}</td>
             <td class="py-3 px-4 min-w-[175px] align-top">
               <span class="inline-flex px-2 py-0.5 text-[11px] font-semibold rounded-full ${processBadgeClass(x.activeStage)}">${x.activeStage}</span>
@@ -8470,7 +8526,9 @@
                 <span class="inline-flex px-2.5 py-0.5 text-[10px] font-bold rounded-full ${pcShopStatusBadge(stNorm)}">${stLabel}</span>
                 ${(isAdminRole() && ((data.opsExpenses || []).some(e => e.shopReqId === s.id) || s.opsConfirmed))
                   ? `<span class="mt-1 inline-flex px-2 py-0.5 text-[9px] font-bold rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">✓ Masuk Biaya Ops</span>`
-                  : (isAdminRole() ? `<button type="button" onclick="openConfirmShopToOpsModal('${s.id}')" class="mt-1 block px-2 py-0.5 text-[9px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 transition">→ Biaya Ops</button>` : '')}
+                  : (isAdminRole() && s.opsExcluded)
+                    ? `<span class="mt-1 inline-flex px-2 py-0.5 text-[9px] font-bold rounded-full bg-slate-200 text-slate-600">✕ Bukan Biaya Ops</span>`
+                    : (isAdminRole() ? `<button type="button" onclick="openConfirmShopToOpsModal('${s.id}')" class="mt-1 block px-2 py-0.5 text-[9px] font-bold rounded-md bg-amber-50 text-amber-800 border border-amber-300 hover:bg-amber-100 transition">→ Biaya Ops</button>` : '')}
                 ${valInfo}
               </td>
               ${showShopValCol ? `
@@ -8698,6 +8756,7 @@
     function buildExcelSheetJobOrder() {
       const rows = (data.jobOrders || []).map(j => ({
         'Kode JO': j.id,
+        'Unit': normalizeJoUnit(j.joUnit) || '-',
         'Kategori JO': normalizeJoCategory(j.joCategory),
         'Klien': j.client || '',
         'Produk': j.product || '',
@@ -8726,6 +8785,7 @@
         return {
           'No': idx + 1,
           'Kode JO': j.id,
+          'Unit': normalizeJoUnit(j.joUnit) || '-',
           'Kategori JO': normalizeJoCategory(j.joCategory),
           'Klien': j.client || '',
           'Produk': j.product || '',
@@ -8835,6 +8895,7 @@
     function buildExcelSheetSelesai() {
       const rows = getCompletedJobsForYear(selectedYear).map(j => ({
         'Kode JO': j.id,
+        'Unit': normalizeJoUnit(j.joUnit) || '-',
         'Kategori JO': normalizeJoCategory(j.joCategory),
         'Klien': j.client || '',
         'Produk': j.product || '',
@@ -12250,7 +12311,8 @@
     }
 
     document.getElementById('btnAddJo').addEventListener('click', () => openJoModal(null));
-    ['joSearch', 'joMonthFilter'].forEach(id => document.getElementById(id)?.addEventListener('input', renderJobOrderTable));
+    ['joSearch', 'joMonthFilter', 'joUnitFilter'].forEach(id => document.getElementById(id)?.addEventListener('input', renderJobOrderTable));
+    document.getElementById('joUnitFilter')?.addEventListener('change', renderJobOrderTable);
     document.getElementById('joYearFilter').addEventListener('change', e => {
       const mEl = document.getElementById('joMonthFilter');
       if (mEl && mEl.value === 'all') mEl.value = 'year';
@@ -15141,15 +15203,28 @@
 
     function deleteKeuTx(logId) {
       if (!isAdminRole()) return showNoAccessPopup();
-      if (!confirm('Hapus transaksi ini? (Tautan biaya operasional/transfer pasangan juga akan dihapus.)')) return;
+      if (!confirm('Hapus transaksi ini? (Jika berasal dari nota Pengajuan PC, nota akan otomatis kembali ke antrean Validasi.)')) return;
       const target = (data.financeLogs || []).find(x => x.id === logId);
+      const linkedShopIds = new Set();
+      (data.opsExpenses || []).forEach(e => {
+        if (e.financeLogId === logId && e.shopReqId) linkedShopIds.add(e.shopReqId);
+      });
+      if (target && target.sourceType === 'biaya_ops' && target.sourceRef) {
+        linkedShopIds.add(target.sourceRef);
+      }
       data.financeLogs = (data.financeLogs || []).filter(x => x.id !== logId && x.sourceRef !== logId);
-      if (target) {
-        data.opsExpenses = (data.opsExpenses || []).filter(e => e.financeLogId !== logId);
+      data.opsExpenses = (data.opsExpenses || []).filter(e => e.financeLogId !== logId);
+      if (linkedShopIds.size > 0) {
+        (data.shoppingRequests || []).forEach(s => {
+          if (linkedShopIds.has(s.id)) {
+            s.opsConfirmed = false;
+            delete s.opsConfirmedAt;
+          }
+        });
       }
       saveData();
       renderCurrentTab();
-      showToast('Transaksi dihapus');
+      showToast(linkedShopIds.size > 0 ? 'Transaksi dihapus & nota dikembalikan ke antrean Validasi' : 'Transaksi dihapus');
     }
 
     // ---- RENDER 1: KAS BESAR ----
@@ -15489,7 +15564,10 @@
               <label class="block text-xs font-semibold text-slate-700 mb-1">Catatan</label>
               <textarea name="note" rows="2" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg">${keuEsc(s.boughtNote || s.note || '')}</textarea>
             </div>
-            <button type="submit" class="w-full py-2.5 text-xs font-bold text-white bg-indigo-700 hover:bg-indigo-600 rounded-lg shadow-sm">✓ Simpan Rincian &amp; Masukkan ke Biaya Operasional</button>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <button type="submit" class="flex-1 py-2.5 text-xs font-bold text-white bg-indigo-700 hover:bg-indigo-600 rounded-lg shadow-sm">✓ Simpan Rincian &amp; Masukkan ke Biaya Operasional</button>
+              <button type="button" id="btnExcludeShopOps" class="sm:w-auto px-4 py-2.5 text-xs font-bold text-slate-700 bg-slate-100 hover:bg-rose-50 hover:text-rose-700 border border-slate-300 hover:border-rose-300 rounded-lg transition whitespace-nowrap">✕ Tidak Masuk Biaya Ops</button>
+            </div>
           </div>
 
           <!-- KOLOM KANAN: GAMBAR NOTA -->
@@ -15595,6 +15673,17 @@
         });
       });
 
+      document.getElementById('btnExcludeShopOps')?.addEventListener('click', () => {
+        if (!confirm('Tandai pengajuan ini agar TIDAK dimasukkan ke Biaya Operasional?\n(Bisa dikembalikan kapan saja lewat filter "Tidak Masuk Biaya Ops".)')) return;
+        s.opsExcluded = true;
+        s.opsExcludedAt = new Date().toISOString();
+        s.opsExcludedBy = currentRole;
+        saveData();
+        closeModal();
+        renderCurrentTab();
+        showToast('Pengajuan ditandai: Tidak masuk Biaya Operasional');
+      });
+
       document.getElementById('confOpsKasSel')?.addEventListener('change', e => {
         const k = e.target.value;
         document.getElementById('confOpsFromAcc').value = getKeuAccountsByKas(k)[0]?.name || `${k} - Tunai`;
@@ -15641,6 +15730,7 @@
         });
 
         s.opsConfirmed = true;
+        s.opsExcluded = false;
         s.opsConfirmedAt = new Date().toISOString();
         saveData();
         closeModal();
@@ -15749,6 +15839,25 @@
       showToast('Biaya operasional dihapus');
     }
 
+    function toggleExcludeShopOps(shopId, shouldExclude) {
+      if (!isAdminRole()) return showNoAccessPopup();
+      const s = (data.shoppingRequests || []).find(x => x.id === shopId);
+      if (!s) return;
+      if (shouldExclude) {
+        if (!confirm('Tandai pengajuan ini agar TIDAK dimasukkan ke Biaya Operasional?')) return;
+        s.opsExcluded = true;
+        s.opsExcludedAt = new Date().toISOString();
+        s.opsExcludedBy = currentRole;
+        showToast('Pengajuan ditandai: Tidak masuk Biaya Operasional');
+      } else {
+        s.opsExcluded = false;
+        delete s.opsExcludedAt;
+        showToast('Pengajuan dikembalikan ke antrean Biaya Operasional');
+      }
+      saveData();
+      renderCurrentTab();
+    }
+
     function renderKeuOps() {
       if (!isAdminRole()) return;
       const mInput = document.getElementById('keuOpsMonth');
@@ -15786,9 +15895,11 @@
       const confirmedIds = new Set((data.opsExpenses || []).map(e => e.shopReqId).filter(Boolean));
       const shops = (data.shoppingRequests || []).filter(s => {
         const isDone = confirmedIds.has(s.id) || s.opsConfirmed;
+        const isExcl = Boolean(s.opsExcluded) && !isDone;
         const stNorm = (s.status === 'Disetujui' || s.status === 'Sudah Dibelanjakan') ? 'ACC' : (s.status || 'Diajukan');
-        if (qFilter === 'pending') return !isDone;
-        if (qFilter === 'acc') return !isDone && (stNorm === 'ACC' || s.bought);
+        if (qFilter === 'pending') return !isDone && !isExcl;
+        if (qFilter === 'acc') return !isDone && !isExcl && (stNorm === 'ACC' || s.bought);
+        if (qFilter === 'excluded') return isExcl;
         return true;
       }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
 
@@ -15819,7 +15930,15 @@
               <td class="py-2.5 px-3 text-right whitespace-nowrap">
                 ${isDone
                   ? `<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">✓ Sudah Masuk Biaya Ops</span>`
-                  : `<button type="button" onclick="openConfirmShopToOpsModal('${keuEsc(s.id)}')" class="px-3 py-1.5 text-[10px] font-bold rounded-lg bg-indigo-700 text-white hover:bg-indigo-600 transition">✓ Konfirmasi → Biaya Ops</button>`}
+                  : s.opsExcluded
+                    ? `<div class="inline-flex items-center gap-1">
+                        <span class="px-2 py-1 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">✕ Bukan Biaya Ops</span>
+                        <button type="button" onclick="toggleExcludeShopOps('${keuEsc(s.id)}', false)" class="px-2 py-1 text-[10px] font-bold rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition">↺ Kembalikan</button>
+                      </div>`
+                    : `<div class="inline-flex items-center gap-1">
+                        <button type="button" onclick="openConfirmShopToOpsModal('${keuEsc(s.id)}')" class="px-2.5 py-1.5 text-[10px] font-bold rounded-lg bg-indigo-700 text-white hover:bg-indigo-600 transition">✓ Validasi → Biaya Ops</button>
+                        <button type="button" onclick="toggleExcludeShopOps('${keuEsc(s.id)}', true)" class="px-2 py-1.5 text-[10px] font-bold rounded-lg bg-slate-100 text-slate-600 hover:bg-rose-50 hover:text-rose-700 border border-slate-200 transition" title="Jangan masukkan ke Biaya Operasional">✕ Lewati</button>
+                      </div>`}
               </td>
             </tr>`;
         }).join('') : `<tr><td colspan="7" class="py-6 text-center text-slate-400">Tidak ada pengajuan belanja pada antrean ini.</td></tr>`;
