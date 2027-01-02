@@ -1519,17 +1519,14 @@
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 whitespace-nowrap">
-                <th class="py-3 px-3">No</th>
-                <th class="py-3 px-3">Tanggal</th>
-                <th class="py-3 px-3">No. Jurnal</th>
-                <th class="py-3 px-3">Jenis</th>
-                <th class="py-3 px-3">Keterangan</th>
-                <th class="py-3 px-3">Keluar Dari Rekening</th>
-                <th class="py-3 px-3">Masuk Ke Rekening</th>
-                <th class="py-3 px-3 text-right">Debit (Masuk)</th>
-                <th class="py-3 px-3 text-right">Kredit (Keluar)</th>
-                <th class="py-3 px-3 text-right">Aksi</th>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+                <th class="py-2.5 px-2 w-8">No</th>
+                <th class="py-2.5 px-2 whitespace-nowrap">Tgl &amp; Jurnal</th>
+                <th class="py-2.5 px-2">Keterangan</th>
+                <th class="py-2.5 px-2">Aliran Rekening</th>
+                <th class="py-2.5 px-2 text-right whitespace-nowrap">Debit</th>
+                <th class="py-2.5 px-2 text-right whitespace-nowrap">Kredit</th>
+                <th class="py-2.5 px-2 text-right whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody id="keuKbTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
@@ -1595,17 +1592,14 @@
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse">
             <thead>
-              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 whitespace-nowrap">
-                <th class="py-3 px-3">No</th>
-                <th class="py-3 px-3">Tanggal</th>
-                <th class="py-3 px-3">No. Jurnal &amp; Rincian Jurnal Otomatis</th>
-                <th class="py-3 px-3">Jenis &amp; Sumber</th>
-                <th class="py-3 px-3">Keterangan</th>
-                <th class="py-3 px-3">Masuk Dari / Keluar Dari</th>
-                <th class="py-3 px-3">Masuk Ke / Tujuan</th>
-                <th class="py-3 px-3 text-right">Debit (Masuk)</th>
-                <th class="py-3 px-3 text-right">Kredit (Keluar)</th>
-                <th class="py-3 px-3 text-right">Aksi</th>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+                <th class="py-2.5 px-2 w-8">No</th>
+                <th class="py-2.5 px-2">Tgl &amp; Jurnal Otomatis</th>
+                <th class="py-2.5 px-2">Keterangan</th>
+                <th class="py-2.5 px-2">Aliran Rekening</th>
+                <th class="py-2.5 px-2 text-right whitespace-nowrap">Debit</th>
+                <th class="py-2.5 px-2 text-right whitespace-nowrap">Kredit</th>
+                <th class="py-2.5 px-2 text-right whitespace-nowrap">Aksi</th>
               </tr>
             </thead>
             <tbody id="keuKkTableBody" class="divide-y divide-slate-100 text-xs"></tbody>
@@ -14984,14 +14978,24 @@
       const existing = rawExisting ? normalizeKeuLog(rawExisting, 0) : null;
       const activeKas = existing ? existing.kas : kas;
       const accNames = getKeuAllAccountNames();
-      const dlOpts = accNames.map(n => `<option value="${keuEsc(n)}"></option>`).join('');
       const typeVal = existing ? existing.type : 'Masuk';
       const defaultFrom = existing ? existing.fromAccount : (typeVal === 'Keluar' ? (getKeuAccountsByKas(activeKas)[0]?.name || `${activeKas} - Tunai`) : '');
       const defaultTo = existing ? existing.toAccount : (typeVal === 'Masuk' ? (getKeuAccountsByKas(activeKas)[0]?.name || `${activeKas} - Tunai`) : '');
+      const makeAccOpts = (selectedVal) => {
+        const kbList = getKeuAccountsByKas('Kas Besar').map(a => a.name);
+        const kkList = getKeuAccountsByKas('Kas Kecil').map(a => a.name);
+        const known = new Set([...kbList, ...kkList]);
+        const customList = accNames.filter(n => !known.has(n));
+        let h = `<option value="">-- Pilih Rekening --</option>`;
+        if (kbList.length) h += `<optgroup label="Rekening Kas Besar">${kbList.map(n => `<option value="${keuEsc(n)}" ${selectedVal === n ? 'selected' : ''}>${keuEsc(n)}</option>`).join('')}</optgroup>`;
+        if (kkList.length) h += `<optgroup label="Rekening Kas Kecil">${kkList.map(n => `<option value="${keuEsc(n)}" ${selectedVal === n ? 'selected' : ''}>${keuEsc(n)}</option>`).join('')}</optgroup>`;
+        if (customList.length) h += `<optgroup label="Rekening / Pihak Lain">${customList.map(n => `<option value="${keuEsc(n)}" ${selectedVal === n ? 'selected' : ''}>${keuEsc(n)}</option>`).join('')}</optgroup>`;
+        h += `<option value="__MANUAL__">+ Ketik Manual / Rekening Baru...</option>`;
+        return h;
+      };
 
       openModal(`${existing ? 'Edit' : 'Input'} Transaksi ${activeKas}`, `
         <form id="formKeuTx" class="space-y-3">
-          <datalist id="keuAccDatalist">${dlOpts}</datalist>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Tanggal</label>
@@ -15010,13 +15014,15 @@
             <input name="amount" type="number" min="1" step="1" required value="${existing ? existing.amount : ''}" placeholder="0" class="w-full px-3 py-2 text-sm font-bold border border-slate-300 rounded-lg" />
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Keluar Dari Rekening (Sumber)</label>
-              <input name="fromAccount" list="keuAccDatalist" required value="${keuEsc(defaultFrom)}" placeholder="Mis. Kas Besar - BCA / Klien..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold text-slate-700">Keluar Dari Rekening (Sumber)</label>
+              <select id="keuFromAccSel" name="fromAccountSel" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-slate-50 font-medium cursor-pointer">${makeAccOpts(defaultFrom)}</select>
+              <input id="keuFromAccManual" name="fromAccountManual" type="text" placeholder="Ketik nama rekening / sumber..." class="hidden w-full px-3 py-2 text-xs border border-blue-300 bg-blue-50/40 rounded-lg" />
             </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Masuk Ke Rekening (Tujuan)</label>
-              <input name="toAccount" list="keuAccDatalist" required value="${keuEsc(defaultTo)}" placeholder="Mis. Kas Kecil - Tunai / Vendor..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold text-slate-700">Masuk Ke Rekening (Tujuan)</label>
+              <select id="keuToAccSel" name="toAccountSel" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-slate-50 font-medium cursor-pointer">${makeAccOpts(defaultTo)}</select>
+              <input id="keuToAccManual" name="toAccountManual" type="text" placeholder="Ketik nama rekening / tujuan..." class="hidden w-full px-3 py-2 text-xs border border-blue-300 bg-blue-50/40 rounded-lg" />
             </div>
           </div>
           <div>
@@ -15028,15 +15034,31 @@
         </form>
       `);
 
+      const bindAccToggle = (selId, manId) => {
+        const sel = document.getElementById(selId);
+        const man = document.getElementById(manId);
+        sel?.addEventListener('change', () => {
+          const isMan = sel.value === '__MANUAL__';
+          man?.classList.toggle('hidden', !isMan);
+          if (isMan) man?.focus();
+        });
+      };
+      bindAccToggle('keuFromAccSel', 'keuFromAccManual');
+      bindAccToggle('keuToAccSel', 'keuToAccManual');
+
       document.getElementById('formKeuTx')?.addEventListener('submit', e => {
         e.preventDefault();
         const fd = new FormData(e.target);
         const date = String(fd.get('date') || keuTodayIso());
         const type = String(fd.get('type') || 'Masuk');
         const amount = Math.round(Number(fd.get('amount')) || 0);
-        const fromAccount = String(fd.get('fromAccount') || '').trim();
-        const toAccount = String(fd.get('toAccount') || '').trim();
+        const fromSel = String(fd.get('fromAccountSel') || '').trim();
+        const toSel = String(fd.get('toAccountSel') || '').trim();
+        const fromAccount = fromSel === '__MANUAL__' ? String(fd.get('fromAccountManual') || '').trim() : fromSel;
+        const toAccount = toSel === '__MANUAL__' ? String(fd.get('toAccountManual') || '').trim() : toSel;
         const desc = String(fd.get('desc') || '').trim();
+        if (!fromAccount) return showToast('Pilih atau ketik rekening sumber');
+        if (!toAccount) return showToast('Pilih atau ketik rekening tujuan');
         const category = existing ? (existing.category || '') : (
           (activeKas === 'Kas Besar' && type === 'Keluar' && isKasKecilAccountName(toAccount)) ? 'Top Up Kas Kecil' : ''
         );
@@ -15180,30 +15202,38 @@
       const tfoot = document.getElementById('keuKbTableFoot');
       if (tbody) {
         tbody.innerHTML = filtered.length ? filtered.map((l, i) => `
-          <tr class="hover:bg-slate-50">
-            <td class="py-2.5 px-3 text-slate-500">${i + 1}</td>
-            <td class="py-2.5 px-3 whitespace-nowrap font-medium text-slate-800">${formatDateID(l.date)}</td>
-            <td class="py-2.5 px-3 whitespace-nowrap font-mono text-[10px] text-indigo-700 font-bold">${keuEsc(l.journalNo)}</td>
-            <td class="py-2.5 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${l.type === 'Masuk' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${l.type}</span></td>
-            <td class="py-2.5 px-3 min-w-[180px] text-slate-800">${keuEsc(l.desc || '-')}</td>
-            <td class="py-2.5 px-3 whitespace-nowrap text-rose-800 font-medium">${keuEsc(l.fromAccount)}</td>
-            <td class="py-2.5 px-3 whitespace-nowrap text-emerald-800 font-medium">${keuEsc(l.toAccount)}</td>
-            <td class="py-2.5 px-3 text-right font-bold text-emerald-700 whitespace-nowrap">${l.type === 'Masuk' ? formatRp(l.amount) : '-'}</td>
-            <td class="py-2.5 px-3 text-right font-bold text-rose-700 whitespace-nowrap">${l.type === 'Keluar' ? formatRp(l.amount) : '-'}</td>
-            <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-              <button type="button" onclick="openKeuJournalModal('${keuEsc(l.id)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">Jurnal</button>
-              <button type="button" onclick="openKeuTxModal('Kas Besar','${keuEsc(l.id)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-slate-100 text-slate-700 hover:bg-slate-200">Edit</button>
-              <button type="button" onclick="deleteKeuTx('${keuEsc(l.id)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-rose-50 text-rose-700 hover:bg-rose-100">Hapus</button>
+          <tr class="hover:bg-slate-50 text-[11px] align-top">
+            <td class="py-2 px-2 text-slate-500">${i + 1}</td>
+            <td class="py-2 px-2 whitespace-nowrap">
+              <div class="font-semibold text-slate-800">${formatDateID(l.date)}</div>
+              <div class="font-mono text-[10px] text-indigo-700 font-bold">${keuEsc(l.journalNo)}</div>
             </td>
-          </tr>`).join('') : `<tr><td colspan="10" class="py-8 text-center text-slate-400">Belum ada transaksi Kas Besar pada filter ini.</td></tr>`;
+            <td class="py-2 px-2 break-words">
+              <span class="inline-block mr-1 px-1.5 py-0.5 rounded-full text-[9px] font-bold ${l.type === 'Masuk' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${l.type}</span>
+              <span class="text-slate-800">${keuEsc(l.desc || '-')}</span>
+            </td>
+            <td class="py-2 px-2 leading-snug break-words">
+              <div class="text-rose-800"><span class="text-[9px] font-bold uppercase text-rose-500">Dari:</span> ${keuEsc(l.fromAccount)}</div>
+              <div class="text-emerald-800"><span class="text-[9px] font-bold uppercase text-emerald-600">Ke:</span> ${keuEsc(l.toAccount)}</div>
+            </td>
+            <td class="py-2 px-2 text-right font-bold text-emerald-700 whitespace-nowrap">${l.type === 'Masuk' ? formatRp(l.amount) : '-'}</td>
+            <td class="py-2 px-2 text-right font-bold text-rose-700 whitespace-nowrap">${l.type === 'Keluar' ? formatRp(l.amount) : '-'}</td>
+            <td class="py-2 px-2 text-right whitespace-nowrap">
+              <div class="inline-flex gap-1">
+                <button type="button" onclick="openKeuJournalModal('${keuEsc(l.id)}')" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100">Jurnal</button>
+                <button type="button" onclick="openKeuTxModal('Kas Besar','${keuEsc(l.id)}')" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-700 hover:bg-slate-200">Edit</button>
+                <button type="button" onclick="deleteKeuTx('${keuEsc(l.id)}')" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-50 text-rose-700 hover:bg-rose-100">Hapus</button>
+              </div>
+            </td>
+          </tr>`).join('') : `<tr><td colspan="7" class="py-8 text-center text-slate-400">Belum ada transaksi Kas Besar pada filter ini.</td></tr>`;
       }
       if (tfoot) {
         tfoot.innerHTML = `
-          <tr>
-            <td colspan="7" class="py-2.5 px-3 text-right text-slate-700">Total Periode</td>
-            <td class="py-2.5 px-3 text-right text-emerald-700 whitespace-nowrap">${formatRp(sumIn)}</td>
-            <td class="py-2.5 px-3 text-right text-rose-700 whitespace-nowrap">${formatRp(sumOut)}</td>
-            <td class="py-2.5 px-3 text-right text-blue-900 whitespace-nowrap">Selisih: ${formatRp(sumIn - sumOut)}</td>
+          <tr class="text-[11px]">
+            <td colspan="4" class="py-2 px-2 text-right text-slate-700">Total Periode</td>
+            <td class="py-2 px-2 text-right text-emerald-700 whitespace-nowrap">${formatRp(sumIn)}</td>
+            <td class="py-2 px-2 text-right text-rose-700 whitespace-nowrap">${formatRp(sumOut)}</td>
+            <td class="py-2 px-2 text-right text-blue-900 leading-tight whitespace-nowrap">Selisih:<br/>${formatRp(sumIn - sumOut)}</td>
           </tr>`;
       }
     }
@@ -15295,37 +15325,43 @@
               ${ln.debit > 0 ? 'D:' : 'K:'} <strong>${keuEsc(ln.account)}</strong> (${formatRp(ln.debit || ln.credit)})
             </div>`).join('');
           return `
-          <tr class="${pcFlag ? 'bg-indigo-50/35' : opsFlag ? 'bg-teal-50/25' : ''} hover:bg-slate-50 align-top">
-            <td class="py-2.5 px-3 text-slate-500">${i + 1}</td>
-            <td class="py-2.5 px-3 whitespace-nowrap font-medium text-slate-800">${formatDateID(l.date)}</td>
-            <td class="py-2.5 px-3 min-w-[230px]">
+          <tr class="${pcFlag ? 'bg-indigo-50/35' : opsFlag ? 'bg-teal-50/25' : ''} hover:bg-slate-50 text-[11px] align-top">
+            <td class="py-2 px-2 text-slate-500">${i + 1}</td>
+            <td class="py-2 px-2 break-words">
+              <div class="font-semibold text-slate-800 whitespace-nowrap">${formatDateID(l.date)}</div>
               <div class="font-mono text-[10px] text-teal-800 font-bold mb-0.5">${keuEsc(l.journalNo)}</div>
               ${jLinesHtml}
             </td>
-            <td class="py-2.5 px-3 whitespace-nowrap space-y-1">
-              <div><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${l.type === 'Masuk' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${l.type}</span></div>
-              ${pcFlag ? `<div><span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">Pengajuan PC</span></div>` : (opsFlag ? `<div><span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-teal-100 text-teal-800 border border-teal-200">Biaya Ops</span></div>` : '')}
+            <td class="py-2 px-2 break-words">
+              <div class="flex flex-wrap gap-1 mb-0.5">
+                <span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold ${l.type === 'Masuk' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${l.type}</span>
+                ${pcFlag ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">Pengajuan PC</span>` : (opsFlag ? `<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-teal-100 text-teal-800 border border-teal-200">Biaya Ops</span>` : '')}
+              </div>
+              <div class="text-slate-800">${keuEsc(l.desc || '-')}</div>
             </td>
-            <td class="py-2.5 px-3 min-w-[180px] text-slate-800">${keuEsc(l.desc || '-')}</td>
-            <td class="py-2.5 px-3 whitespace-nowrap text-rose-800 font-medium">${keuEsc(l.fromAccount)}</td>
-            <td class="py-2.5 px-3 whitespace-nowrap text-emerald-800 font-medium">${keuEsc(l.toAccount)}</td>
-            <td class="py-2.5 px-3 text-right font-bold text-emerald-700 whitespace-nowrap">${l.type === 'Masuk' ? formatRp(l.amount) : '-'}</td>
-            <td class="py-2.5 px-3 text-right font-bold text-rose-700 whitespace-nowrap">${l.type === 'Keluar' ? formatRp(l.amount) : '-'}</td>
-            <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-              <button type="button" onclick="openKeuJournalModal('${keuEsc(l.id)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100">Detail</button>
-              <button type="button" onclick="openKeuTxModal('Kas Kecil','${keuEsc(l.id)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-slate-100 text-slate-700 hover:bg-slate-200">Edit</button>
-              <button type="button" onclick="deleteKeuTx('${keuEsc(l.id)}')" class="px-2 py-1 text-[10px] font-bold rounded bg-rose-50 text-rose-700 hover:bg-rose-100">Hapus</button>
+            <td class="py-2 px-2 leading-snug break-words">
+              <div class="text-rose-800"><span class="text-[9px] font-bold uppercase text-rose-500">Dari:</span> ${keuEsc(l.fromAccount)}</div>
+              <div class="text-emerald-800"><span class="text-[9px] font-bold uppercase text-emerald-600">Ke:</span> ${keuEsc(l.toAccount)}</div>
+            </td>
+            <td class="py-2 px-2 text-right font-bold text-emerald-700 whitespace-nowrap">${l.type === 'Masuk' ? formatRp(l.amount) : '-'}</td>
+            <td class="py-2 px-2 text-right font-bold text-rose-700 whitespace-nowrap">${l.type === 'Keluar' ? formatRp(l.amount) : '-'}</td>
+            <td class="py-2 px-2 text-right whitespace-nowrap">
+              <div class="inline-flex gap-1">
+                <button type="button" onclick="openKeuJournalModal('${keuEsc(l.id)}')" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-teal-50 text-teal-700 border border-teal-200 hover:bg-teal-100">Detail</button>
+                <button type="button" onclick="openKeuTxModal('Kas Kecil','${keuEsc(l.id)}')" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-slate-100 text-slate-700 hover:bg-slate-200">Edit</button>
+                <button type="button" onclick="deleteKeuTx('${keuEsc(l.id)}')" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-rose-50 text-rose-700 hover:bg-rose-100">Hapus</button>
+              </div>
             </td>
           </tr>`;
-        }).join('') : `<tr><td colspan="10" class="py-8 text-center text-slate-400">Belum ada arus kas kecil atau jurnal biaya operasional pada filter ini.</td></tr>`;
+        }).join('') : `<tr><td colspan="7" class="py-8 text-center text-slate-400">Belum ada arus kas kecil atau jurnal biaya operasional pada filter ini.</td></tr>`;
       }
       if (tfoot) {
         tfoot.innerHTML = `
-          <tr>
-            <td colspan="7" class="py-2.5 px-3 text-right text-teal-950">Total Arus Kas Kecil (${month || 'Semua'})</td>
-            <td class="py-2.5 px-3 text-right text-emerald-700 whitespace-nowrap">${formatRp(sumIn)}</td>
-            <td class="py-2.5 px-3 text-right text-rose-700 whitespace-nowrap">${formatRp(sumOut)}</td>
-            <td class="py-2.5 px-3 text-right text-teal-900 whitespace-nowrap">Selisih: ${formatRp(sumIn - sumOut)}</td>
+          <tr class="text-[11px]">
+            <td colspan="4" class="py-2 px-2 text-right text-teal-950">Total Arus Kas Kecil (${month || 'Semua'})</td>
+            <td class="py-2 px-2 text-right text-emerald-700 whitespace-nowrap">${formatRp(sumIn)}</td>
+            <td class="py-2 px-2 text-right text-rose-700 whitespace-nowrap">${formatRp(sumOut)}</td>
+            <td class="py-2 px-2 text-right text-teal-900 leading-tight whitespace-nowrap">Selisih:<br/>${formatRp(sumIn - sumOut)}</td>
           </tr>`;
       }
     }
