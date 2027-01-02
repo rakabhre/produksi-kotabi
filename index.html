@@ -16129,31 +16129,80 @@
       if (typeof XLSX === 'undefined') return showToast('Library Excel belum termuat.');
       const wb = XLSX.utils.book_new();
       const logs = getNormalizedKeuLogs();
+
+      const buildKasSheetRows = (kasName, includeJournal, monthFilter) => {
+        const prefixDate = monthFilter ? `${monthFilter}-01` : '';
+        const endDate = monthFilter ? `${monthFilter}-31` : '';
+        const openBal = getKeuBalanceBefore(kasName, prefixDate);
+        const startD = data.financeStartDate || '';
+        const items = logs
+          .filter(l => {
+            if (l.kas !== kasName) return false;
+            if (startD && l.date && l.date < startD) return false;
+            if (prefixDate && l.date < prefixDate) return false;
+            if (endDate && l.date > endDate) return false;
+            return true;
+          })
+          .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.journalNo).localeCompare(String(b.journalNo)));
+
+        let runBal = openBal, totDeb = 0, totKred = 0;
+        const rows = [];
+        const baseEmpty = {
+          No: '', Tanggal: prefixDate || startD || '-', No_Jurnal: '',
+          ...(includeJournal ? { Sumber: '', Jurnal_Otomatis: '' } : {}),
+          Jenis: '', Keterangan: 'SALDO AWAL',
+          Dari_Rekening: '', Ke_Rekening: '',
+          Debit: 0, Kredit: 0, Saldo: openBal
+        };
+        rows.push(baseEmpty);
+        items.forEach((l, i) => {
+          const deb = l.type === 'Masuk' ? l.amount : 0;
+          const kred = l.type === 'Keluar' ? l.amount : 0;
+          runBal += deb - kred;
+          totDeb += deb;
+          totKred += kred;
+          rows.push({
+            No: i + 1, Tanggal: l.date, No_Jurnal: l.journalNo,
+            ...(includeJournal ? {
+              Sumber: (l.sourceType === 'biaya_ops' && l.sourceRef) ? 'Pengajuan PC' : (l.sourceType === 'biaya_ops' ? 'Biaya Ops' : 'Manual/Transfer'),
+              Jurnal_Otomatis: (l.journalLines || []).map(ln => `${ln.debit > 0 ? 'D' : 'K'}: ${ln.account} (${ln.debit || ln.credit})`).join(' | ')
+            } : {}),
+            Jenis: l.type, Keterangan: l.desc,
+            Dari_Rekening: l.fromAccount, Ke_Rekening: l.toAccount,
+            Debit: deb, Kredit: kred, Saldo: runBal
+          });
+        });
+        rows.push({
+          No: '', Tanggal: '', No_Jurnal: '',
+          ...(includeJournal ? { Sumber: '', Jurnal_Otomatis: '' } : {}),
+          Jenis: '', Keterangan: 'TOTAL & SALDO AKHIR',
+          Dari_Rekening: '', Ke_Rekening: '',
+          Debit: totDeb, Kredit: totKred, Saldo: runBal
+        });
+        return rows;
+      };
+
       if (scope === 'kasbesar' || scope === 'harian') {
-        const rows = logs.filter(l => l.kas === 'Kas Besar').map((l, i) => ({
-          No: i + 1, Tanggal: l.date, No_Jurnal: l.journalNo, Jenis: l.type, Kategori: l.category,
-          Keterangan: l.desc, Keluar_Dari_Rekening: l.fromAccount, Masuk_Ke_Rekening: l.toAccount,
-          Debit: l.type === 'Masuk' ? l.amount : 0, Kredit: l.type === 'Keluar' ? l.amount : 0
-        }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: 'Kosong' }]), 'Kas_Besar');
+        const mKb = scope === 'kasbesar' ? (document.getElementById('keuKbMonth')?.value || '') : '';
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildKasSheetRows('Kas Besar', false, mKb)), 'Kas_Besar');
       }
       if (scope === 'kaskecil' || scope === 'harian') {
-        const rows = logs.filter(l => l.kas === 'Kas Kecil').map((l, i) => ({
-          No: i + 1, Tanggal: l.date, No_Jurnal: l.journalNo,
-          Sumber: (l.sourceType === 'biaya_ops' && l.sourceRef) ? 'Pengajuan PC' : (l.sourceType === 'biaya_ops' ? 'Biaya Ops' : 'Manual/Transfer'),
-          Jurnal_Otomatis: (l.journalLines || []).map(ln => `${ln.debit > 0 ? 'D' : 'K'}: ${ln.account} (${ln.debit || ln.credit})`).join(' | '),
-          Jenis: l.type, Kategori: l.category,
-          Keterangan: l.desc, Dari_Rekening: l.fromAccount, Ke_Rekening: l.toAccount,
-          Debit: l.type === 'Masuk' ? l.amount : 0, Kredit: l.type === 'Keluar' ? l.amount : 0
-        }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: 'Kosong' }]), 'Kas_Kecil');
+        const mKk = scope === 'kaskecil' ? (document.getElementById('keuKkMonth')?.value || '') : '';
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildKasSheetRows('Kas Kecil', true, mKk)), 'Kas_Kecil');
       }
       if (scope === 'ops' || scope === 'harian') {
-        const rows = (data.opsExpenses || []).map((e, i) => ({
-          No: i + 1, Tanggal: e.date, No_Jurnal: e.journalNo, Sumber_Kas: e.kasSource, Kategori: e.category,
+        const mOps = scope === 'ops' ? (document.getElementById('keuOpsMonth')?.value || '') : '';
+        const opsItems = (data.opsExpenses || []).filter(e => !mOps || String(e.date || '').startsWith(mOps));
+        const totOps = opsItems.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const rows = opsItems.map((e, i) => ({
+          No: i + 1, Tanggal: e.date, No_Jurnal: e.journalNo, Sumber_Kas: e.kasSource,
           Uraian: e.title, Rekening_Pengeluar: e.fromAccount, Penerima: e.toAccount, Nominal: e.amount
         }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows.length ? rows : [{ Info: 'Kosong' }]), 'Biaya_Operasional');
+        rows.push({
+          No: '', Tanggal: '', No_Jurnal: '', Sumber_Kas: '',
+          Uraian: 'TOTAL BIAYA OPERASIONAL', Rekening_Pengeluar: '', Penerima: '', Nominal: totOps
+        });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Biaya_Operasional');
       }
       if (scope === 'harian') {
         const sIso = document.getElementById('keuHarianStart')?.value || '';
@@ -16168,7 +16217,7 @@
         XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sumRows), 'Laporan_Harian');
       }
       XLSX.writeFile(wb, `Keuangan_Produksi_Kotabi_${scope}_${keuTodayIso()}.xlsx`);
-      showToast('File Excel Keuangan berhasil diunduh');
+      showToast('File Excel Keuangan (dengan Saldo Awal & Saldo Akhir) berhasil diunduh');
     }
 
 </script>
